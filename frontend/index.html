@@ -120,10 +120,34 @@
           </form>
         </div>
       </div>
+      <div id="setup-choice" class="choice hidden">
+        <h2>First time on this network: publish the rule circuits</h2>
+        <p>The four rule circuits aren't on this network yet. Publish them once from your wallet; every CircuitWill can then use them. It costs about 0.11 BEM and 0.0052 OKB in TapeOut fees.</p>
+        <button id="setup-start-btn" class="btn big" type="button">Publish the rule circuits</button>
+      </div>
       <section id="recent" class="recent hidden" aria-labelledby="recent-title">
         <h2 id="recent-title">Opened on this device</h2>
         <ul id="recent-list" class="recent-list"></ul>
       </section>
+    </section>
+
+    <!-- ============================================================ One-time setup: publish the rule circuits -->
+    <section id="setup" class="screen hidden" aria-labelledby="setup-title">
+      <h1 id="setup-title" class="page-title">Publish the rule circuits</h1>
+      <p class="step-intro">This puts the four rule circuits (daily limit, trusted recipients, approval, freeze) on TapeOut, once. You create your own TapeOut processor, get the NAND gates the circuits are built from, and publish each circuit. Your wallet asks you to approve each step. If you stop half way, come back here and it continues where it stopped.</p>
+      <ul id="setup-costs" class="review"></ul>
+      <ol id="setup-steps" class="progress"></ol>
+      <p id="setup-error" class="error hidden" role="alert"></p>
+      <div id="setup-result" class="hidden">
+        <h2>Published</h2>
+        <ul id="setup-result-list" class="review"></ul>
+        <p class="small-text">This browser remembers these for this network, and the Create wizard uses them.</p>
+      </div>
+      <div class="wizard-nav">
+        <button id="setup-back" class="btn" type="button">Back</button>
+        <button id="setup-go" class="btn primary big" type="button">Publish the circuits</button>
+        <button id="setup-create" class="btn primary big hidden" type="button">Create my CircuitWill</button>
+      </div>
     </section>
 
     <!-- ============================================================ Create wizard -->

@@ -16,6 +16,8 @@ import { ESCROW_ABI, ESCROW_BYTECODE, KEY_ABI, KEY_BYTECODE } from './artifacts.
 import { KIND, KIND_LABEL, STATUS, STATUS_NAME, REASON, REASON_NAME, REASON_TEXT, ACTION_NAME, CHANGE, APPLIES_TO } from './lib/meta.js';
 import { isLoosening, describeChange, changeTiming, queueNotice, durationText } from './lib/changes.js';
 import { mountRuleBuilder } from './rule-builder.js';
+import { mountSetup } from './setup-circuits.js';
+import { readPublished } from './lib/setup.js';
 import {
   UINT32_MAX,
   parseUsdt0,
@@ -503,7 +505,7 @@ function disconnect() {
 // ------------------------------------------------------------------ screens and tabs
 
 function showScreen(name) {
-  for (const s of ['welcome', 'start', 'create', 'dashboard']) show(s, s === name);
+  for (const s of ['welcome', 'start', 'setup', 'create', 'dashboard']) show(s, s === name);
   if (name === 'start') renderStart();
   window.scrollTo({ top: 0 });
 }
@@ -511,6 +513,8 @@ function showScreen(name) {
 function renderStart() {
   $('start-title').textContent = state.signer ? 'What would you like to do?' : 'Open a CircuitWill';
   $('create-start-btn').textContent = state.signer ? 'Create a CircuitWill' : 'Connect wallet to create';
+  // Until rule circuits exist on this network, offer the one-time publishing step.
+  show('setup-choice', !!state.signer && !circuitSource());
   renderRecent();
 }
 
@@ -705,10 +709,13 @@ const escrowRead = () => new ethers.Contract(state.escrowAddr, ESCROW_ABI, state
 
 // ------------------------------------------------------------------ create wizard
 
-/// Where rule circuits come from: the local test setup on this computer, else the official mainnet set, else none.
+/// Where rule circuits come from: the local test setup on this computer, else the official mainnet set, else the set
+/// published from this browser with "Publish the rule circuits" (setup-circuits.js), else none.
 function circuitSource() {
   if (state.localConfig?.processor && isLocalRpc(state.rpc ?? '')) return { ...state.localConfig, label: 'local test network (local-config.json)' };
   if (OFFICIAL.processor && !isLocalRpc(state.rpc ?? '')) return { ...OFFICIAL, label: 'official CircuitWill circuits' };
+  const published = state.rpc ? readPublished(localStore(), state.rpc) : null;
+  if (published) return { ...published, label: 'rule circuits published from this browser' };
   return null;
 }
 
@@ -716,7 +723,7 @@ function renderOfficialNote() {
   const src = circuitSource();
   $('official-note').textContent = src
     ? `Using the ${src.label}. Change these only if you know you need custom circuits.`
-    : "The official CircuitWill circuits aren't published on this network yet, so enter a TapeOut processor and one circuit id per rule.";
+    : "The official CircuitWill circuits aren't published on this network yet. Publish them once from the start screen (Publish the rule circuits), or enter a TapeOut processor and one circuit id per rule.";
   if (src) {
     if (!$('c-processor').value) $('c-processor').value = src.processor ?? '';
     for (const [id, key] of [['c-cap-id', 'dailyCap'], ['c-wl-id', 'whitelist'], ['c-conf-id', 'confirmation'], ['c-frz-id', 'freeze']]) {
@@ -2153,6 +2160,8 @@ function bind() {
 
   // Start and create
   $('create-start-btn').addEventListener('click', openCreate);
+  $('setup-start-btn').addEventListener('click', (ev) => guard(ev.currentTarget, () => state.setup.open()));
+  $('setup-create').addEventListener('click', openCreate);
   $('create-back-btn').addEventListener('click', () => showScreen(state.signer ? 'start' : 'welcome'));
   $('open-form').addEventListener('submit', (ev) => {
     ev.preventDefault();
@@ -2424,6 +2433,12 @@ async function init() {
   bindPreview();
   state.builder = mountRuleBuilder({
     $, esc, show, ethers, state, sendTx, ask, guard, toast, refresh, escrowRead, circuitSource, role, applyOrQueue, errorText, short, utcTime,
+  });
+  state.setup = mountSetup({
+    $, esc, show, ethers, state, sendTx, ask, guard, toast, errorText, short, showScreen, ensureRead, requireSigner,
+    storage: localStore,
+    factoryAddr: () => state.localConfig?.factory ?? DEFAULTS.factory,
+    onDone: () => renderOfficialNote(),
   });
   // local-config.json (written by scripts/setup-anvil.ps1) only applies when the page runs on this computer.
   const cfg = PAGE_IS_LOCAL ? await loadLocalConfig() : null;
