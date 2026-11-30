@@ -18,6 +18,7 @@ import { isLoosening, describeChange, changeTiming, queueNotice, durationText } 
 import { mountRuleBuilder } from './rule-builder.js';
 import { mountSetup } from './setup-circuits.js';
 import { readPublished } from './lib/setup.js';
+import { scanLogs, firstBlockWith } from './lib/logscan.js';
 import {
   UINT32_MAX,
   parseUsdt0,
@@ -268,7 +269,9 @@ async function setRpc(url) {
   } catch {
     throw Object.assign(new Error('bad url'), { code: 'BAD_URL' });
   }
-  const provider = new ethers.JsonRpcProvider(rpc, Number(CHAIN_ID), { staticNetwork: true, batchMaxCount: 1 });
+  // X Layer's public RPC answers batches of up to 10 calls (more: "too many RPC calls in batch request"); batching
+  // cuts the history scan from ~160 requests to ~20. Other RPCs get one call per request, which any server takes.
+  const provider = new ethers.JsonRpcProvider(rpc, Number(CHAIN_ID), { staticNetwork: true, batchMaxCount: rpc === DEFAULTS.rpc ? 10 : 1 });
   provider.pollingInterval = isLocalRpc(rpc) ? 500 : 2000;
   let chainId;
   for (let attempt = 1; ; attempt++) {
@@ -1087,7 +1090,7 @@ async function loadCustomRules(e, list) {
   );
   try {
     const { from, latest } = await scanRange();
-    const logs = await getLogsChunked({ address: state.escrowAddr, topics: [escrowInterface.getEvent('CustomRuleAttached').topicHash] }, from, latest);
+    const logs = await escrowEvents(['CustomRuleAttached'], from, latest);
     for (const l of logs) {
       const p = escrowInterface.parseLog(l);
       const k = String(p.args.uid);
@@ -1348,25 +1351,95 @@ function renderAdvanced() {
   document.querySelector('form[data-rule="evalGasLimit"] .current').textContent = `Now ${i.evalGasLimit.toLocaleString()} gas per circuit (allowed: 100,000 to 30,000,000).`;
 }
 
-async function getLogsChunked(filter, from, to) {
-  const out = [];
-  for (let start = from; start <= to; start += LOG_CHUNK) {
-    const end = Math.min(to, start + LOG_CHUNK - 1);
-    out.push(...(await state.read.getLogs({ ...filter, fromBlock: start, toBlock: end })));
+/// eth_getLogs span per call. X Layer's public RPC refuses more than about 100 blocks; a local anvil takes any.
+const logChunk = () => (isLocalRpc(state.rpc) ? LOG_CHUNK : 100);
+
+/// Changes whenever the escrow can have emitted an event the dashboard reads (lib/logscan.js skips ranges where it
+/// does not): Decision/CircuitEvaluated bump decisionCount, CustomRuleAttached bumps customRuleCount, and
+/// PayeeSet/PayeeRemoved are onlyController, so the key holder sent a transaction (its nonce moved). The probe
+/// tracks today's holder; at a block where someone else held the key it fails, and a failed probe means "read it".
+/// A contract wallet or delegated account can act without its nonce moving, so for one every window is read.
+async function escrowFingerprint(escrow) {
+  const e = new ethers.Contract(escrow, ESCROW_ABI, state.read);
+  const [nftAddr, tokenId] = await Promise.all([e.controllerNft(), e.controllerTokenId()]);
+  const nft = new ethers.Contract(nftAddr, ['function ownerOf(uint256) view returns (address)'], state.read);
+  const holder = await nft.ownerOf(tokenId);
+  const isContract = (await state.read.getCode(holder)) !== '0x';
+  return async (n) => {
+    if (isContract) throw new Error('the key holder is a contract');
+    const t = { blockTag: n };
+    const [d, c, h, nonce] = await Promise.all([e.decisionCount(t), e.customRuleCount(t), nft.ownerOf(tokenId, t), state.read.getTransactionCount(holder, n)]);
+    if (!same(h, holder)) throw new Error('another key holder');
+    return `${d}:${c}:${nonce}`;
+  };
+}
+
+/// The escrow's events in [from, to] with these names, oldest first. Read once per page and extended with new
+/// blocks on later calls; the three loaders share it, one scan at a time.
+async function escrowEvents(names, from, to) {
+  const escrow = state.escrowAddr;
+  const rpc = state.rpc;
+  const job = (state.logScan ?? Promise.resolve()).catch(() => {}).then(async () => {
+    let c = state.logCache;
+    if (!c || c.escrow !== escrow || c.rpc !== rpc || c.from !== from) {
+      c = { escrow, rpc, from, to: from - 1, logs: [], fingerprint: await escrowFingerprint(escrow) };
+    }
+    if (to > c.to) {
+      const fresh = await scanLogs({
+        from: c.to + 1,
+        to,
+        chunk: logChunk(),
+        getLogs: (a, b) => state.read.getLogs({ address: escrow, fromBlock: a, toBlock: b }),
+        fingerprint: c.fingerprint,
+      });
+      c.logs.push(...fresh);
+      c.to = to;
+    }
+    if (state.escrowAddr === escrow) state.logCache = c;
+    return c.logs;
+  });
+  state.logScan = job;
+  const topics = new Set(names.map((n) => escrowInterface.getEvent(n).topicHash));
+  return (await job).filter((l) => l.blockNumber <= to && topics.has(l.topics[0]));
+}
+
+/// The block the escrow was created in, found by binary search on its code and remembered on this device.
+function creationBlock(latest) {
+  const escrow = state.escrowAddr;
+  const key = `circuitwill:created:v1:${String(state.rpc).toLowerCase()}:${escrow.toLowerCase()}`;
+  const known = Number(localStore()?.getItem(key));
+  if (known > 0) return Promise.resolve(known);
+  if (state.creationScan?.escrow !== escrow) {
+    const has = async (n) => (await state.read.getCode(escrow, n)) !== '0x';
+    // Most escrows opened are recent: look in the last ~2 days of blocks first, then before that.
+    const recent = Math.max(0, latest - 200_000);
+    const search = async () => ((await has(recent)) ? firstBlockWith(has, 0, recent) : firstBlockWith(has, recent, latest));
+    const promise = search().then((n) => {
+      if (n != null) localStore()?.setItem(key, String(n));
+      return n;
+    });
+    state.creationScan = { escrow, promise };
   }
-  return out;
+  return state.creationScan.promise;
 }
 
 async function scanRange() {
   const latest = await state.read.getBlockNumber();
+  if (state.fromBlock == null) {
+    const escrow = state.escrowAddr;
+    const created = await creationBlock(latest).catch(() => null);
+    if (created != null && state.escrowAddr === escrow && state.fromBlock == null) {
+      state.fromBlock = created;
+      updateUrl();
+    }
+  }
   const from = state.fromBlock ?? Math.max(0, latest - DEFAULT_LOOKBACK);
   return { from, latest };
 }
 
 async function loadPayees() {
   const { from, latest } = await scanRange();
-  const topics = [[escrowInterface.getEvent('PayeeSet').topicHash, escrowInterface.getEvent('PayeeRemoved').topicHash]];
-  const logs = await getLogsChunked({ address: state.escrowAddr, topics }, from, latest);
+  const logs = await escrowEvents(['PayeeSet', 'PayeeRemoved'], from, latest);
   const seen = [...new Set(logs.map((l) => ethers.getAddress(ethers.dataSlice(l.topics[1], 12))))];
   const e = escrowRead();
   const rows = await Promise.all(
@@ -1438,8 +1511,7 @@ function parseDecisionLogs(logs) {
 
 async function loadDecisions() {
   const { from, latest } = await scanRange();
-  const topics = [[escrowInterface.getEvent('Decision').topicHash, escrowInterface.getEvent('CircuitEvaluated').topicHash]];
-  const logs = await getLogsChunked({ address: state.escrowAddr, topics }, from, latest);
+  const logs = await escrowEvents(['Decision', 'CircuitEvaluated'], from, latest);
   const all = parseDecisionLogs(logs).sort((a, b) => Number(b.decision.decisionId - a.decision.decisionId));
   state.allDecisions = all; // for the opt-in rule suggestions (computed on this device)
   const recs = all.slice(0, 25);
