@@ -42,11 +42,11 @@ const DEFAULTS = {
   factory: '0x1f09DAeFA827f02CBb40967cc91b259763760761', // TapeOut factory on X Layer
 };
 // The official rule circuits on X Layer mainnet, so that creating a CircuitWill only asks for rules and amounts.
-// Fill these in after the mainnet tapeout (docs/MAINNET_RUNBOOK.md). Until then the page says the official circuits
-// are not published and asks for a processor and circuit ids under "Advanced".
+// Published from this site's setup screen on 2026-11-30 (TapeOut CPU "CircuitWill", txs in docs/TECHNICAL.md,
+// "Mainnet deployment"); each one's pinout and netlist hash were checked on chain when it was taped out.
 const OFFICIAL = {
-  processor: null,
-  circuitIds: { dailyCap: null, whitelist: null, confirmation: null, freeze: null },
+  processor: '0x099004AAf7142FB7AD849C4714Cf943583Bca773',
+  circuitIds: { dailyCap: 1, whitelist: 2, confirmation: 3, freeze: 4 },
 };
 const ERC20_ABI = [
   'function balanceOf(address) view returns (uint256)',

@@ -9,9 +9,17 @@ not move. No button, agent or server can override it.
 
 **Dashboard:** <https://circuitwill.vercel.app/>
 
-> **Status:** built and tested end to end on a local copy of X Layer mainnet. Not yet deployed to mainnet, so the
-> public dashboard has no live will to open yet. The mainnet steps are ready in
-> [`docs/MAINNET_RUNBOOK.md`](docs/MAINNET_RUNBOOK.md).
+**Live on X Layer mainnet:**
+
+| | |
+|---|---|
+| TapeOut processor | `0x099004AAf7142FB7AD849C4714Cf943583Bca773` |
+| Circuit ids | Daily limit **1**, Trusted recipients **2**, Approval **3**, Freeze **4** |
+| Demo CircuitWill | [`0xE53DCc90…3968`](https://circuitwill.vercel.app/frontend/?escrow=0xE53DCc900Cb3b87Ea2052247A5f9d1fFf2aD3968&from=77272011) |
+| Blocked payment (1.2 USDT0: over the daily limit, not approved) | [`0x2f7248a9…`](https://www.oklink.com/x-layer/evm/tx/0x2f7248a97a1f87de63b038bdf7ae3baffdd44ef6df262965afee77957f40fe40) |
+| Allowed payment (0.4 USDT0) | [`0x4b6416a7…`](https://www.oklink.com/x-layer/evm/tx/0x4b6416a7200319dfbf40baa3c241799fabdf08d84d05ccda0b356235788f9d2b) |
+
+Every transaction of the deployment is listed in [Mainnet deployment](docs/TECHNICAL.md#mainnet-deployment-2026-11-30).
 
 ## How it works
 
@@ -111,6 +119,6 @@ work** shows every gate of the circuit that decided it.
 - [`docs/TAPEOUT_INTERFACE.md`](docs/TAPEOUT_INTERFACE.md): what is verified about TapeOut and what is not
 - [`docs/RULE_BUILDER_RESEARCH.md`](docs/RULE_BUILDER_RESEARCH.md): how custom rules are designed
 
-**Main limitations:** not on mainnet yet; each amount or limit is at most about 4,294 USDT0 (32-bit circuits); TapeOut
+**Main limitations:** each amount or limit is at most about 4,294 USDT0 (32-bit circuits); TapeOut
 itself is unaudited and upgradeable by its owner; the optional Walrus Memory hints use a local stand-in in the
 browser. The full list is in [Known limitations](docs/TECHNICAL.md#known-limitations).

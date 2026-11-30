@@ -344,7 +344,45 @@ circuits, five decisions, parameters changed afterwards) perform these steps fro
 **Re-evaluate** button and `node frontend/scripts/reevaluate.mjs <txHash> [rpc]` perform all six steps from a
 transaction hash (see [Frontend](#frontend-dashboard)).
 
-## Deployment configuration (not yet done)
+## Mainnet deployment (2026-11-30)
+
+Live on X Layer mainnet (chain 196). Everything was done from the dashboard in a browser wallet, with no scripts:
+the one-time **Publish the rule circuits** screen, then **Create a CircuitWill**, then two payments.
+
+| What | Address |
+|---|---|
+| TapeOut processor (CPU "CircuitWill", symbol CWILL) | [`0x099004AAf7142FB7AD849C4714Cf943583Bca773`](https://www.oklink.com/x-layer/evm/address/0x099004AAf7142FB7AD849C4714Cf943583Bca773) |
+| Circuit ids | Daily limit **1** (447 NAND), Trusted recipients **2** (237), Approval **3** (160), Freeze **4** (1) |
+| CircuitWill escrow | [`0xE53DCc900Cb3b87Ea2052247A5f9d1fFf2aD3968`](https://www.oklink.com/x-layer/evm/address/0xE53DCc900Cb3b87Ea2052247A5f9d1fFf2aD3968) (created in block 77,272,011) |
+| Key contract (CircuitWillKey) | [`0xc6A10Aaf1504EBeB386EAD24436Cb66c38297EDB`](https://www.oklink.com/x-layer/evm/address/0xc6A10Aaf1504EBeB386EAD24436Cb66c38297EDB), key **#1** |
+| Owner (key holder) | `0x57D1d4DC4e3F05f68ffe78D61193558e0EC71961` |
+
+Rules set at creation: daily limit 1 USDT0; trusted recipients `0x2f0A2e33CaE1B92f37d076a6c051C5C790D35AeB` and the
+owner, others get at most 2 USDT0 after 24 hours; approval needed above 0.5 USDT0; freeze available.
+
+| Step | Transaction |
+|---|---|
+| Allow the 0.1 BEM CPU fee, create the CPU | [`0xd7237485…`](https://www.oklink.com/x-layer/evm/tx/0xd7237485ff874f0391ad94d703c3e38bf88be83043a9494876f623a048abd955), [`0x57c1324a…`](https://www.oklink.com/x-layer/evm/tx/0x57c1324a82b223935f8e825745f81095d34a9c22e03a1d4ef21c99a04b977f93) |
+| Allow the 0.01 BEM NAND fee, mint 845 NAND | [`0x7e9003fe…`](https://www.oklink.com/x-layer/evm/tx/0x7e9003fe790c6a6a65683d0322b96bbba270d465b0031f086f61b58c714eb72e), [`0x122a3368…`](https://www.oklink.com/x-layer/evm/tx/0x122a3368b350f5ca0657d2cc42d5098d0c1a73f8fc347023eb8a06d5b5a504d2) |
+| Tape out circuits 1 to 4 (0.0013 OKB each) | [`0x11025c7f…`](https://www.oklink.com/x-layer/evm/tx/0x11025c7f2d34e5fe1c7954048e18ea99fde80a2d361124bfa79360c20c72357d), [`0x63a04a7c…`](https://www.oklink.com/x-layer/evm/tx/0x63a04a7c4d30a063a5b56691f716072c5941ba0a3ddf5fe8a2efce3389ff3ab3), [`0xc502d08c…`](https://www.oklink.com/x-layer/evm/tx/0xc502d08ca4062e868f75b4f9453cfac68a0d3815f95e9a90d47819fe1d8bfa4d), [`0x312ddf42…`](https://www.oklink.com/x-layer/evm/tx/0x312ddf426659200d74b1c0063d5212c6aba89d454ccb9a4e7280873f8c3f36bf) |
+| Deploy the key contract, mint key #1 | [`0x86634939…`](https://www.oklink.com/x-layer/evm/tx/0x866349393497d85309e5d897702b90ebb6c2aa13db020b1255124b441dafafc1), [`0x43cac525…`](https://www.oklink.com/x-layer/evm/tx/0x43cac525575373c051496bd596ebf5363d10f89ef945d4e4865d6c9d9611f8d1) |
+| Deploy the escrow | [`0xae058d2d…`](https://www.oklink.com/x-layer/evm/tx/0xae058d2d111bed537d53e91d3c8f2ca2180278111fbc8b466f5f6aa5d1915efe) |
+| Set the rules and attach the four circuits (10 calls) | [`0x75eb359a…`](https://www.oklink.com/x-layer/evm/tx/0x75eb359a2e6c6258193ac104651f353e17e763649be459889e3a2d595f532645) to [`0x0fcde199…`](https://www.oklink.com/x-layer/evm/tx/0x0fcde19942ae06412320410fb5b37165c33fad82460cbc0bcf395adc63315cb4) |
+| Fund 1.5 USDT0 | [`0x82bfe2b8…`](https://www.oklink.com/x-layer/evm/tx/0x82bfe2b8732cb0ac1fe407fc8a2a67b0d2d1b098b830ef3dfd9bdb7b1af4c66d) |
+| **Decision #1: 1.2 USDT0 blocked** (Daily limit and Approval said no) | [`0x2f7248a9…`](https://www.oklink.com/x-layer/evm/tx/0x2f7248a97a1f87de63b038bdf7ae3baffdd44ef6df262965afee77957f40fe40) |
+| **Decision #2: 0.4 USDT0 sent** (all four said yes) | [`0x4b6416a7…`](https://www.oklink.com/x-layer/evm/tx/0x4b6416a7200319dfbf40baa3c241799fabdf08d84d05ccda0b356235788f9d2b) |
+
+Each tapeout was checked on chain by the setup screen (pinout, gate count and netlist keccak). The escrow's
+`decisionRecordHash` is `0xe2547034…6af2` for decision 1 and `0xb0f1c8a7…f7ef` for decision 2. Two earlier key
+contracts (`0x1A542043…907b`, `0x39390Db5…ddEA`) were deployed when the wizard misread a wallet receipt; they are
+unused. Fees paid: 0.11 BEM and 0.0052 OKB, plus gas.
+
+Live findings that changed the dashboard: a wallet returned a deploy receipt without `contractAddress` (receipts are
+now re-read from the page's RPC), and X Layer's public RPC refuses `eth_getLogs` over about 100 blocks and batches
+over 10 calls (history is read with `lib/logscan.js`, which skips block ranges where the escrow's counters and the
+key holder's nonce did not change).
+
+## Deployment configuration (scripts)
 
 **To deploy, follow [`docs/MAINNET_RUNBOOK.md`](MAINNET_RUNBOOK.md).** It gives the exact PowerShell
 commands with a Foundry keystore (`--account`), says where `--broadcast` and `--verify` go, and estimates the cost
@@ -352,7 +390,7 @@ from live fee reads: ≈ 0.0055 OKB (of which 0.0052 OKB is the four tapeout fee
 demo, none of which is a fee. It also records the dry run of 2026-11-20 on a fork of block 76,403,789, which passed
 with no TapeOut drift, and what is known about DeWEB hosting. The table below summarizes the configuration.
 
-Nothing below has been executed on a live network. You need:
+The live deployment above used the dashboard. The scripted route below was rehearsed on a fork only. You need:
 
 | Item | Value / how to get it |
 |---|---|
