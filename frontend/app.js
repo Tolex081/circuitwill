@@ -669,7 +669,7 @@ async function sendTx(label, contract, method, args = [], overrides = {}) {
     const tx = await fn(...args, { ...overrides, gasLimit });
     log.update(`sent ${tx.hash}, waiting…`);
     txStatus(`${label}: waiting for X Layer…`);
-    const rc = await tx.wait();
+    const rc = await settle(tx);
     if (rc.status !== 1) throw new Error(`transaction ${tx.hash} reverted`);
     log.done(`block ${rc.blockNumber}, estimate ${est.toLocaleString()}, used ${rc.gasUsed.toLocaleString()} gas, tx ${rc.hash}`);
     return rc;
@@ -679,6 +679,26 @@ async function sendTx(label, contract, method, args = [], overrides = {}) {
   } finally {
     txStatus(null);
   }
+}
+
+const readProvider = () => state.read ?? state.signer.provider;
+
+/// The mined receipt as X Layer reports it. A wallet's own copy can lack fields (seen live: a successful deploy
+/// whose receipt had no contractAddress), so once the wallet says mined, the receipt is re-read from the page's RPC.
+async function settle(tx) {
+  let fromWallet = null;
+  let walletErr = null;
+  try {
+    fromWallet = await tx.wait();
+  } catch (e) {
+    if (e?.code === 'CALL_EXCEPTION' || e?.code === 'TRANSACTION_REPLACED') throw e;
+    walletErr = e;
+  }
+  let own = null;
+  if (state.read) own = await state.read.waitForTransaction(tx.hash, 1, 90_000).catch(() => null);
+  const rc = own ?? fromWallet;
+  if (!rc) throw walletErr ?? new Error(`no receipt for ${tx.hash}`);
+  return rc;
 }
 
 async function deployContract(label, abi, bytecode, args = []) {
@@ -693,10 +713,13 @@ async function deployContract(label, abi, bytecode, args = []) {
     const tx = await state.signer.sendTransaction({ ...req, gasLimit: est + est / 10n });
     log.update(`sent ${tx.hash}, waiting…`);
     txStatus(`${label}: waiting for X Layer…`);
-    const rc = await tx.wait();
-    if (rc.status !== 1 || !rc.contractAddress) throw new Error('deployment failed');
-    log.done(`${rc.contractAddress} in block ${rc.blockNumber}, used ${rc.gasUsed.toLocaleString()} gas`);
-    return rc;
+    const rc = await settle(tx);
+    if (rc.status !== 1) throw new Error(`deployment ${tx.hash} reverted`);
+    // A CREATE lands at an address fixed by sender and nonce, so a receipt without contractAddress is not a failure.
+    const contractAddress = rc.contractAddress ?? ethers.getCreateAddress({ from: tx.from, nonce: tx.nonce });
+    if ((await readProvider().getCode(contractAddress)) === '0x') throw new Error(`deployment ${tx.hash} left no contract at ${contractAddress}`);
+    log.done(`${contractAddress} in block ${rc.blockNumber}, used ${rc.gasUsed.toLocaleString()} gas`);
+    return { contractAddress, blockNumber: rc.blockNumber, gasUsed: rc.gasUsed, hash: rc.hash, logs: rc.logs };
   } catch (e) {
     log.fail(errorText(e));
     throw e;
@@ -741,8 +764,12 @@ function openCreate() {
   }
   showScreen('create');
   renderOfficialNote();
+  if (!$('c-key').value.trim()) $('c-key').value = localStore()?.getItem(keyContractKey()) ?? '';
   setWizStep(1);
 }
+
+/// Where the key contract this wallet deployed on this network is remembered (one contract can mint many keys).
+const keyContractKey = () => `circuitwill:keycontract:v1:${String(state.rpc ?? '').toLowerCase()}:${String(state.account ?? '').toLowerCase()}`;
 
 function setWizStep(n) {
   state.wizStep = n;
@@ -915,6 +942,10 @@ async function createWill() {
     : ethers.ZeroAddress;
   const keyText = $('c-key').value.trim();
   const existingKey = keyText ? parseAddress(keyText, 'CircuitWillKey') : null;
+  if (existingKey) {
+    const keyName = await new ethers.Contract(existingKey, ['function name() view returns (string)'], state.read).name().catch(() => null);
+    if (keyName !== 'CircuitWill Key') throw new Error(`${existingKey} is not a CircuitWillKey contract. Clear "Existing CircuitWillKey contract" under Advanced to create a new one.`);
+  }
   const plan = buildPlan(r, processor);
   await checkRuleCircuits(plan, factory);
   if (!anyRule && !(await ask({ title: 'Create without rules?', body: 'With no rules turned on, every payment is blocked. You can turn rules on later.', ok: 'Create anyway' }))) return;
@@ -940,7 +971,12 @@ async function createWill() {
   $('wiz-prev').disabled = true;
   try {
     let keyAddr = existingKey;
-    if (!keyAddr) keyAddr = (await run(() => deployContract('Create key contract', KEY_ABI, KEY_BYTECODE))).contractAddress;
+    if (!keyAddr) {
+      keyAddr = (await run(() => deployContract('Create key contract', KEY_ABI, KEY_BYTECODE))).contractAddress;
+      // Kept so a retry after a later step fails reuses this contract instead of deploying another.
+      $('c-key').value = keyAddr;
+      localStore()?.setItem(keyContractKey(), keyAddr);
+    }
     const key = new ethers.Contract(keyAddr, KEY_ABI, state.read);
     const mintRc = await run(() => sendTx('Create your key', key, 'mint', [state.account]));
     const transfer = mintRc.logs.map((l) => (same(l.address, keyAddr) ? key.interface.parseLog(l) : null)).find((p) => p?.name === 'Transfer');
