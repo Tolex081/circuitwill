@@ -1029,8 +1029,22 @@ async function openEscrow(addr, from) {
   await refresh();
 }
 
-async function refresh() {
-  if (!state.escrowAddr) return;
+/// Runs a load for the CircuitWill open now. If the user switches away or closes it while the load waits on the
+/// network, its result (and any error) is dropped instead of being drawn into a page that no longer shows it.
+async function forOpenEscrow(load) {
+  const addr = state.escrowAddr;
+  if (!addr) return;
+  const isStale = () => state.escrowAddr !== addr;
+  try {
+    await load(isStale);
+  } catch (err) {
+    if (!isStale()) throw err;
+  }
+}
+
+const refresh = () => forOpenEscrow(refreshOpen);
+
+async function refreshOpen(isStale) {
   const e = escrowRead();
   const [
     token, controllerNft, controllerTokenId, controller, circuits, dailyCap, spentToday, today, trialLimit, coolingOffHours,
@@ -1054,6 +1068,7 @@ async function refresh() {
     loadPendingChanges(e, changeCount),
     loadCustomRules(e, list),
   ]);
+  if (isStale()) return;
   state.info = {
     token, symbol, decimals, controllerNft, controllerTokenId, controller, dailyCap, spentToday, today, trialLimit, coolingOffHours,
     confirmationThreshold, frozen, evalGasLimit, agent, agentSetBy, agentActive, decisionCount, balance, tapeoutFactory, walletBalance,
@@ -1437,7 +1452,9 @@ async function scanRange() {
   return { from, latest };
 }
 
-async function loadPayees() {
+const loadPayees = () => forOpenEscrow(loadPayeesOpen);
+
+async function loadPayeesOpen(isStale) {
   const { from, latest } = await scanRange();
   const logs = await escrowEvents(['PayeeSet', 'PayeeRemoved'], from, latest);
   const seen = [...new Set(logs.map((l) => ethers.getAddress(ethers.dataSlice(l.topics[1], 12))))];
@@ -1448,6 +1465,7 @@ async function loadPayees() {
       return { p, firstSeen: info.firstSeen, saved: info.saved, age };
     }),
   );
+  if (isStale()) return;
   state.payees = rows.filter((r) => r.firstSeen !== 0n);
   renderPayees();
 }
@@ -1455,6 +1473,7 @@ async function loadPayees() {
 function renderPayees() {
   const owner = role() === 'owner';
   const i = state.info;
+  if (!i) return;
   $('payees-list').innerHTML =
     state.payees
       .map((r) => {
@@ -1509,15 +1528,19 @@ function parseDecisionLogs(logs) {
   return [...byId.values()].filter((r) => r.decision).map((r) => ({ ...r, circuits: r.circuits.sort((a, b) => a.index - b.index) }));
 }
 
-async function loadDecisions() {
+const loadDecisions = () => forOpenEscrow(loadDecisionsOpen);
+
+async function loadDecisionsOpen(isStale) {
   const { from, latest } = await scanRange();
   const logs = await escrowEvents(['Decision', 'CircuitEvaluated'], from, latest);
+  if (isStale()) return;
   const all = parseDecisionLogs(logs).sort((a, b) => Number(b.decision.decisionId - a.decision.decisionId));
   state.allDecisions = all; // for the opt-in rule suggestions (computed on this device)
   const recs = all.slice(0, 25);
   const blocks = new Map();
   await Promise.all([...new Set(recs.map((r) => r.blockNumber))].map(async (n) => blocks.set(n, await state.read.getBlock(n))));
   for (const r of recs) r.time = blocks.get(r.blockNumber)?.timestamp;
+  if (isStale()) return;
   state.decisions = recs;
   renderDecisions();
   $('decisions-note').textContent = `Read blocks ${from.toLocaleString()} to ${latest.toLocaleString()}${
@@ -2439,6 +2462,7 @@ function bind() {
       return $('p-amount').focus();
     }
     if (b.dataset.openEdit) {
+      if (!state.info) return;
       const f = document.querySelector(`form[data-rule="${b.dataset.openEdit}"]`);
       if (b.dataset.attach) f.dataset.attach = b.dataset.attach;
       else delete f.dataset.attach;

@@ -110,8 +110,8 @@ test('stub adapter: SDK-shaped recall, scoped per account and escrow, clearly la
   const b = createStubAdapter({ storage: s, account: B, escrow: ESCROW });
   assert.equal(a.kind, 'stub');
   assert.equal(a.connected, false);
-  assert.match(a.label, /STUB/);
-  assert.match(a.label, /Not connected to Walrus/);
+  assert.match(a.label, /this browser only/); // honest about where notes live, in plain words
+  assert.doesNotMatch(a.label, /STUB|localStorage/);
   await a.remember(noteText(PAYEE, 'first'));
   await a.remember(noteText(OTHER, 'second'));
   const r = await a.recall({ query: PAYEE, limit: 5 });
@@ -206,7 +206,7 @@ test('panel shows advisory hints and never writes to the payment form or submits
   await mounted.refresh();
   assert.match(panel.allText, new RegExp(SUGGESTION_COPY.replace(/[.]/g, '\\.')));
   assert.match(panel.allText, /Typical allowed amount to this payee: 10 USDT0/);
-  assert.match(panel.allText, /STUB/);
+  assert.match(panel.allText, /saved in this browser only/);
 
   // A recorded decision arrives (after the transaction); memory stores a summary and refreshes.
   await events.fire('circuitwill:decision', { detail: { action: 0, allowed: false, to: PAYEE, amountText: '60', decisionId: '2', memo: 'private' } });

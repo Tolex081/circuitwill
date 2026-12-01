@@ -126,7 +126,7 @@ export function createStubAdapter({ storage, account, escrow }) {
   return Object.freeze({
     kind: 'stub',
     connected: false,
-    label: 'STUB: memories are kept in this browser only (localStorage). Not connected to Walrus.',
+    label: 'Notes are saved in this browser only.',
     async health() {
       return { ok: true, stub: true };
     },
