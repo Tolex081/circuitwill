@@ -39,6 +39,14 @@ prompts that a clever message can talk around.
 CircuitWill puts the rules in circuits on chain. A circuit doesn't read messages and can't be persuaded: it gets
 a few numbers (amount, spent today, the limit) and returns allow or deny.
 
+## How it's different
+
+| Existing approach | Where it falls short | CircuitWill |
+|---|---|---|
+| Limits in an exchange or wallet app | Kept on a company server. Whoever gets into the account, or the company itself, can change them. | The rules live on chain. No server is involved, and loosening a rule waits 24 hours in public. |
+| AI agent "guardrails" | Usually a prompt or a policy server. A clever message or a bug can get around them. | The agent can only propose payments. Circuits decide, and they don't read messages. |
+| On-chain spending-limit modules | Each limit is fixed code. A blocked payment just fails and leaves no record or reason. | Every rule is a swappable circuit, including rules you write as a sentence. Blocked payments are saved too, with the inputs and the reason, and anyone can re-check them gate by gate. |
+
 ## How it works
 
 ```
@@ -120,6 +128,16 @@ The four core rules stay free, apart from gas.
 **Why people keep using it.** The money lives in the will, so every payment goes through it. AI agents use it
 continuously. Changing a rule to loosen it takes a day, so users stay with the rules they set instead of switching
 tools on impulse. Check-in rules for a beneficiary keep owners coming back.
+
+## What's next
+
+1. **Custom rules on mainnet.** Publish the first sentence-written rules on X Layer. So far they run only on a local copy.
+2. **An agent kit.** A small SDK and tool definition, so an AI agent's wallet can be set up as a CircuitWill with
+   sensible default limits in one step.
+3. **The rule marketplace.** Designers publish reusable rule circuits, and other wills attach them.
+4. **Bigger amounts.** 64-bit circuits to lift the 4,294 USDT0 cap per value.
+5. **An independent audit** of the escrow and key contracts before larger balances are encouraged.
+6. **Beneficiary check-ins on mainnet**, so a will can pass to someone you choose if you stop checking in.
 
 ## Built during the event
 
