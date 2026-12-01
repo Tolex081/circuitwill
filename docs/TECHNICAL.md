@@ -6,16 +6,14 @@ record and known limitation. Paths in this file are relative to the repository r
 A personal money will made of TapeOut circuits on X Layer. Your rules decide whether money can move. An agent can
 propose payments, but only the circuits can allow them.
 
-**Status: Phase 5, mainnet deployment prepared, not executed.** The step-by-step X Layer mainnet runbook, with
-cost estimate and a passing dry run on a fork of the latest block, is
-[`docs/MAINNET_RUNBOOK.md`](MAINNET_RUNBOOK.md); you broadcast it from your own keystore. It contains the escrow contract, all four MVP rule circuits (Daily Cap, Payee
-Whitelist + Cooling-off, Confirmation Threshold, Freeze), tests (local, plus an optional run against a fork of
-X Layer mainnet) and a static dashboard (`frontend/`, see [Frontend](#frontend-dashboard)) that has run only
-against a local anvil fork. **Nothing has been deployed, verified on an explorer, or taped out on a live network,
-The dashboard is hosted on Vercel at <https://circuitwill.vercel.app/> (static files only), but no
-CircuitWill escrow exists on X Layer for it to open yet.** The optional [Walrus Memory](#walrus-memory-optional-off-by-default)
-suggestions are off by default, outside the payment path, and in the browser run on a clearly labelled local stub:
-**nothing is connected to Walrus.**
+**Status: live on X Layer mainnet since 2026-11-30.** The four rule circuits are taped out on TapeOut processor
+`0x099004AAf7142FB7AD849C4714Cf943583Bca773` (ids 1 to 4), a CircuitWill escrow has recorded blocked and allowed
+payments through them, and the dashboard at <https://circuitwill.vercel.app/> uses that set for every new will. The
+addresses and every transaction are in [Mainnet deployment](#mainnet-deployment-2026-11-30). The repository holds the
+escrow and key contracts, the four rule circuits, the custom-rule compiler, tests (local, plus an optional run
+against a fork of X Layer mainnet) and the static dashboard (`frontend/`, see [Frontend](#frontend-dashboard)). The
+optional [Walrus Memory](#walrus-memory-optional-off-by-default) suggestions are off by default, outside the payment
+path, and in the browser run on a clearly labelled local stub: **nothing is connected to Walrus.**
 
 Original specification (PRD, circuit pinouts, risk matrix, wireframes, implementation brief): [`SPEC.md`](SPEC.md).
 TapeOut interface evidence and gaps: [`docs/TAPEOUT_INTERFACE.md`](TAPEOUT_INTERFACE.md).
@@ -467,7 +465,7 @@ The page is built for first-time users: plain language first, contract details o
 |---|---|
 | Welcome | What a CircuitWill is, an example will (labelled "Example"), how it works in three steps, and common questions (who can change rules, the key, the AI helper). **Connect wallet**, or **View a CircuitWill** without a wallet (`?escrow=<address>&from=<block>` also opens any will read-only). The network is chosen automatically and shown in the top bar; the network choice and developer mode sit under **Network settings** in the footer |
 | Start | **Create a CircuitWill**, open one by address, or reopen one this browser opened before (kept in `localStorage`, a convenience only) |
-| Create (3 steps) | 1. Rules as sentences with switches ("Up to [50] USDT0 can leave per day"). 2. Optional AI helper (agent). 3. Review, the number of wallet approvals, and a live checklist while it runs. It deploys `CircuitWillKey` (or reuses one), mints the key NFT to your wallet, deploys `CircuitWillEscrow`, sets each circuit's parameters, then attaches it (same order as `Deploy.s.sol`), then sets the agent. Processor and circuit ids come from the official set (`OFFICIAL` in `app.js`, empty until the mainnet tapeout) or `local-config.json`; otherwise they are entered under **Advanced: token and circuits** |
+| Create (3 steps) | 1. Rules as sentences with switches ("Up to [50] USDT0 can leave per day"). 2. Optional AI helper (agent). 3. Review, the number of wallet approvals, and a live checklist while it runs. It deploys `CircuitWillKey` (or reuses one), mints the key NFT to your wallet, deploys `CircuitWillEscrow`, sets each circuit's parameters, then attaches it (same order as `Deploy.s.sol`), then sets the agent. Processor and circuit ids come from the official set (`OFFICIAL` in `app.js`, the mainnet set published on 2026-11-30) or `local-config.json`; otherwise they are entered under **Advanced: token and circuits** |
 | Header | Will address, your role (**Owner**, **AI helper** or **View only**) with what that role can do, and a banner with **Unfreeze** while frozen |
 | Overview | Balance and **Add money** (a plain USDT0 `transfer`), spent today against the daily limit with time to reset, the rules in force as sentences, recent payments |
 | Send | `proposePayment(to, amount, memo)` for the owner or the active agent, with trusted recipients as one-click chips. While you type, a **Preview** card shows what each rule would answer, today's spending and the balance after the payment, and one verdict line (see [Payment preview](#frontend-dashboard) below). Above the approval amount it says the owner must approve this exact payment, and gives the owner an **Approve this payment** button (`confirmPayment`). **Withdraw** for the owner. The result says *Payment sent* or *Payment blocked* and, per rule, why, read from the recorded circuit inputs (for example "Today's spending would reach 60 USDT0, over the 50 USDT0 daily limit"). A blocked payment keeps its details so it can be approved and sent again |
@@ -726,8 +724,8 @@ Decisions #1 and #2 match the Phase 3 record (same circuits, outcomes, balances 
   labelled as such on the page. The real SDK adapter (`createMemWalAdapter`, `scripts/memory-suggest.mjs`) is
   written against the documented API and tested with a fake client only: the package is not installed here and it
   has never talked to a Walrus relayer. See [Walrus Memory](#walrus-memory-optional-off-by-default).
-- **Dashboard only exercised locally.** It has been exercised against a local anvil fork only. It is hosted on
-  Vercel (<https://circuitwill.vercel.app/>), not on DeWEB, and needs a processor and circuit ids that exist on X Layer before it can create a real will.
+- **Hosted on Vercel, not DeWEB.** The dashboard (<https://circuitwill.vercel.app/>) has created and run a real
+  will on X Layer mainnet (see [Mainnet deployment](#mainnet-deployment-2026-11-30)); DeWEB hosting is not done (see below).
 - **One ERC-20 per escrow.** Native OKB is not supported.
 - **TapeOut trust.** TapeOut is unaudited and owner-upgradeable. An upgrade could change `eval`. The escrow records
   the netlist hash and every input/output, but cannot prevent this. See `docs/TAPEOUT_INTERFACE.md`.
@@ -771,7 +769,7 @@ Decisions #1 and #2 match the Phase 3 record (same circuits, outcomes, balances 
 - **Time.** The UTC day, payee age and confirmation expiry come from `block.timestamp` (the sequencer's clock).
 - **Not recorded.** Requests that revert before a decision exists: unauthorized caller, zero amount, zero
   recipient, oversized memo.
-- **Scripts only rehearsed locally.** `TapeOutCircuit.s.sol` and `Deploy.s.sol` ran successfully against a local
+- **Scripts only rehearsed locally.** The live deployment was made from the dashboard. `TapeOutCircuit.s.sol` and `Deploy.s.sol` ran successfully against a local
   anvil fork (full rehearsal passed, and the mainnet dry run on the latest block on 2026-11-20), never against
   X Layer itself; see "Rehearsal on a local anvil fork" and [`docs/MAINNET_RUNBOOK.md`](MAINNET_RUNBOOK.md).
 - **DeWEB hosting unconfirmed.** TapeOut's DeWEB (SiteRegistry) contracts exist on X Layer, but its spec covers BSC

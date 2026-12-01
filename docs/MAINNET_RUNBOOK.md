@@ -1,8 +1,9 @@
 # CircuitWill mainnet runbook (X Layer, chain 196)
 
-**Status: prepared, not executed.** Nothing in this document has been broadcast to X Layer. No CPU, circuit, escrow
-or website exists on mainnet for CircuitWill. Every step was rehearsed on a local anvil fork of the latest mainnet
-block (see [Dry run](#dry-run-2026-11-20)); you broadcast each step yourself, from your own Foundry keystore.
+**Status: CircuitWill went live on 2026-11-30, from the dashboard, not from this runbook.** The live addresses and
+every transaction are in [TECHNICAL.md, "Mainnet deployment"](TECHNICAL.md#mainnet-deployment-2026-11-30). This
+runbook is the script-based alternative (Foundry, from your own keystore) for anyone who wants to deploy their own
+set. Every step was rehearsed on a local anvil fork of the latest mainnet block (see [Dry run](#dry-run-2026-11-20)).
 
 > **Re-measured on 2026-11-24.** On 2026-11-23 the escrow gained custom rules (`attachCustomRule`) and the
 > loosening delay (`queueChange` / `applyChange`, 24 h by default). The dry run was re-run on that contract
@@ -268,7 +269,7 @@ necessarily show on the OKLink explorer.
 forge verify-contract $Escrow src/CircuitWillEscrow.sol:CircuitWillEscrow --chain 196 --constructor-args $CtorArgs --verifier sourcify --watch
 ```
 
-**Not tested here:** no verification request was sent by this project, because nothing is deployed. OKLink's
+**Not tested here:** no verification request has been sent by this project yet. OKLink's
 handling of a `via_ir` build is therefore unconfirmed. If it rejects the source, use Sourcify, or OKLink's manual
 verification with the standard JSON input from
 `forge verify-contract … --show-standard-json-input`.
@@ -361,8 +362,7 @@ cast send $Escrow "withdraw(address,uint256)" $Me 30000000 --account $Account --
 | Test transactions | `$TxBlocked`, `$TxAllowed` (step 8), plus their re-evaluation output |
 | DeWEB link | step 10, if publishing works on X Layer |
 
-Add them to the "Deployment configuration" section of docs/TECHNICAL.md and update the README's status line. Until then, the README
-correctly says nothing is deployed.
+Add them to docs/TECHNICAL.md and the README. For the live deployment of 2026-11-30 this is done.
 
 ## 10. Host the dashboard on DeWEB
 

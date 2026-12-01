@@ -1,25 +1,41 @@
 # CircuitWill
 
-**A money will for your crypto, enforced by on-chain logic circuits.**
+**Spending rules for your crypto that no one can talk around: not a hacker, not a scammer, not an AI agent.**
 
-You put USDT0 in a CircuitWill and set rules for how it can leave: a daily limit, trusted recipients, approval for
-big payments, a freeze switch. Every payment, including one proposed by an AI agent, is checked by small NAND-gate
-circuits taped out on [TapeOut](https://github.com/TapeOutProtocol) (X Layer). If a circuit says no, the money does
-not move. No button, agent or server can override it.
+CircuitWill is a smart-contract wallet ("a will") for USDT0 on X Layer. You set a few rules: a daily limit,
+trusted recipients, your approval for large payments, an emergency freeze. Every payment is checked by small
+NAND-gate circuits taped out on [TapeOut](https://github.com/TapeOutProtocol). If any circuit says no, the money does
+not move, and the page explains why in plain words. No button, server or AI agent can override a circuit.
 
-**Dashboard:** <https://circuitwill.vercel.app/>
+[**Open the app**](https://circuitwill.vercel.app/) ·
+[**See the live will**](https://circuitwill.vercel.app/frontend/?escrow=0xE53DCc900Cb3b87Ea2052247A5f9d1fFf2aD3968&from=77272011) ·
+[Technical reference](docs/TECHNICAL.md)
 
-**Live on X Layer mainnet:**
+## Key facts
 
 | | |
 |---|---|
-| TapeOut processor | `0x099004AAf7142FB7AD849C4714Cf943583Bca773` |
-| Circuit ids | Daily limit **1**, Trusted recipients **2**, Approval **3**, Freeze **4** |
-| Demo CircuitWill | [`0xE53DCc90…3968`](https://circuitwill.vercel.app/frontend/?escrow=0xE53DCc900Cb3b87Ea2052247A5f9d1fFf2aD3968&from=77272011) |
-| Blocked payment (1.2 USDT0: over the daily limit, not approved) | [`0x2f7248a9…`](https://www.oklink.com/x-layer/evm/tx/0x2f7248a97a1f87de63b038bdf7ae3baffdd44ef6df262965afee77957f40fe40) |
-| Allowed payment (0.4 USDT0) | [`0x4b6416a7…`](https://www.oklink.com/x-layer/evm/tx/0x4b6416a7200319dfbf40baa3c241799fabdf08d84d05ccda0b356235788f9d2b) |
+| Hackathon | TapeOut ecosystem hackathon on X Layer |
+| Type | App (website) built on TapeOut circuits, plus the four circuits themselves |
+| Network | X Layer mainnet (chain 196), live since 2026-11-30 |
+| App | <https://circuitwill.vercel.app/> (no install, works in any wallet that supports X Layer) |
+| TapeOut processor | [`0x099004AAf7142FB7AD849C4714Cf943583Bca773`](https://www.oklink.com/x-layer/evm/address/0x099004AAf7142FB7AD849C4714Cf943583Bca773) |
+| Circuit IDs | **1** Daily limit (447 NAND) · **2** Trusted recipients (237) · **3** Approval (160) · **4** Freeze (1) |
+| Live CircuitWill | [`0xE53DCc900Cb3b87Ea2052247A5f9d1fFf2aD3968`](https://www.oklink.com/x-layer/evm/address/0xE53DCc900Cb3b87Ea2052247A5f9d1fFf2aD3968) |
+| A blocked payment | [`0x2f7248a9…`](https://www.oklink.com/x-layer/evm/tx/0x2f7248a97a1f87de63b038bdf7ae3baffdd44ef6df262965afee77957f40fe40): 1.2 USDT0, stopped by the Daily limit and Approval circuits |
+| An allowed payment | [`0x4b6416a7…`](https://www.oklink.com/x-layer/evm/tx/0x4b6416a7200319dfbf40baa3c241799fabdf08d84d05ccda0b356235788f9d2b): 0.4 USDT0, all four circuits said yes |
+| Tests | 128 contract tests, 39 circuit tests, 80+ dashboard tests, all passing |
 
-Every transaction of the deployment is listed in [Mainnet deployment](docs/TECHNICAL.md#mainnet-deployment-2026-11-30).
+Every deployment transaction and fee is listed in [Mainnet deployment](docs/TECHNICAL.md#mainnet-deployment-2026-11-30).
+
+## The problem
+
+Crypto payments can't be taken back. One wrong click, a convincing scammer or a misbehaving AI agent can empty a
+wallet in seconds. Existing limits live in apps and servers that can be bypassed, and "AI guardrails" are usually
+prompts that a clever message can talk around.
+
+CircuitWill puts the rules in circuits on chain. A circuit doesn't read messages and can't be persuaded: it gets
+a few numbers (amount, spent today, the limit) and returns allow or deny.
 
 ## How it works
 
@@ -39,19 +55,84 @@ Every transaction of the deployment is listed in [Mainnet deployment](docs/TECHN
 | **Trusted recipients** | New addresses wait a cooling-off period and can only receive a small trial amount. |
 | **Approval** | Payments above X need the owner to approve that exact payment first. |
 | **Freeze** | One switch that blocks everything. |
-| **Custom rules** | Write a rule as a sentence ("no more than 200 USDT0 in any 7 days"). It is compiled into a NAND circuit you can see before you sign. |
+| **Custom rules** | Write a rule as a sentence ("no more than 200 USDT0 in any 7 days"). Fixed code compiles it into a NAND circuit that you can see and test before you sign. |
 
-Three things make it trustworthy:
+What makes it trustworthy:
 
-- **The owner is whoever holds the key NFT.** Hand the NFT over, and control goes with it.
-- **The AI agent can only propose payments.** It cannot change rules or withdraw.
-- **Every decision is public and can be re-checked.** Anyone can re-run the circuits on the recorded inputs with the
-  dashboard's **Verify** button. Changes that loosen a rule wait 24 hours (by default) before they apply.
+- **Circuits decide, not the app.** The escrow calls TapeOut `eval` for every rule on every payment, and only an
+  all-ALLOW result moves money. Anything unexpected (a revert, bad output, out of gas) counts as a block.
+- **Loosening a rule takes 24 hours.** Making rules stricter applies at once. Unfreezing, raising a limit or trusting
+  someone new waits a day in public, so a stolen key can't instantly remove the protection.
+- **The AI agent can only propose payments.** It can't change rules, approve or withdraw.
+- **The owner is whoever holds the key NFT** (`CircuitWillKey`). Hand it over and control goes with it.
+- **Every decision is public and re-checkable.** The inputs each circuit saw are recorded on chain. Anyone can
+  re-run them with the **Verify** button or from the command line.
 
-## Try it
+## TapeOut and X Layer features used
 
-You need [Node.js 20+](https://nodejs.org), [Foundry](https://getfoundry.sh) and Git. Clone the repository with its
-two contract libraries:
+| Feature | How CircuitWill uses it |
+|---|---|
+| TapeOut factory: `createCPU` | Created the CircuitWill processor (CPU) on X Layer, from the website's one-time setup screen |
+| NAND transistors (`mint`, paid in BEM) | Minted the 845 gates the four rule circuits need |
+| `tapeout` (TAP-02 NAND netlists) | Taped out the four rule circuits (ids 1 to 4). The dashboard can also tape out custom rules |
+| `eval` | Called by the escrow for every rule on every payment and withdrawal. This is the only thing that can allow money to move |
+| `circuitInfo`, `netlist`, `isCPU` | Checked when a circuit is attached (shape, gate count, netlist hash), and read by the page to verify decisions |
+| Offline TAP-02 simulation | The page re-runs each netlist in the browser to verify a recorded decision, preview a payment, and draw every gate lighting up (**Circuit X-ray**) |
+| X Layer | USDT0 as the money, OKB for gas, the public RPC for reads, OKLink for links |
+
+## Check it yourself in two minutes (no wallet needed)
+
+1. Open the [live will](https://circuitwill.vercel.app/frontend/?escrow=0xE53DCc900Cb3b87Ea2052247A5f9d1fFf2aD3968&from=77272011).
+   The **Overview** shows its balance, today's spending and its rules.
+2. Open **History**. You'll see one payment *Sent* and one *Blocked*, each with the reason in plain words.
+3. Expand the blocked one and press **Verify this decision**. The page re-runs the TapeOut circuits on the recorded
+   inputs and checks the result against the chain.
+4. Press **See the circuits work** to watch every NAND gate of the circuit that decided it light up.
+
+To try it with your own wallet, open the [app](https://circuitwill.vercel.app/), connect, and press
+**Create a CircuitWill**. It costs only gas, a few cents in OKB.
+
+## Who it's for, and the business
+
+**Users.** People who hold stablecoins and are afraid of losing them:
+
+- people who give an AI agent a wallet and want a hard spending limit it can't get around;
+- families: an allowance for a teenager, or protection for an older parent who's a target for scams;
+- small teams and DAOs that want a daily limit and an approval step on a shared treasury;
+- anyone planning what happens to their crypto if they disappear (check-in custom rules for a beneficiary).
+
+**How we reach them.** The X Layer and OKX Wallet community first, then AI-agent builders, who need guardrails for
+the wallets they give their agents. Every blocked payment is a public, verifiable story ("this circuit stopped a 1.2
+USDT0 payment"), which makes it easy to share.
+
+**Revenue model (planned).**
+
+1. **Custom rules:** a small fee to publish a custom rule circuit, on top of TapeOut's tapeout fee.
+2. **Rule marketplace:** designers publish reusable rule circuits, and earn when other wills attach them.
+   CircuitWill takes a share.
+3. **For agent platforms:** a paid integration that gives every agent wallet a CircuitWill with sensible default
+   limits, priced per active will.
+
+The four core rules stay free, apart from gas.
+
+**Why people keep using it.** The money lives in the will, so every payment goes through it. AI agents use it
+continuously. Changing a rule to loosen it takes a day, so users stay with the rules they set instead of switching
+tools on impulse. Check-in rules for a beneficiary keep owners coming back.
+
+## Built during the event
+
+CircuitWill is a new project, started and built during the event. Everything in this repository is new work:
+
+- the escrow and key contracts, with fail-closed TapeOut evaluation and the 24-hour delay on loosening rules;
+- the four rule circuits as NAND netlists, with a reference simulator, edge-case tests and 20,000 random test vectors per circuit;
+- custom rules: a sentence-to-circuit compiler, a rule builder in the page, and on-chain pinning of each rule;
+- the dashboard: create, fund, pay, approve, freeze, history, Verify, Circuit X-ray and payment preview;
+- a one-time setup screen that publishes the circuits on TapeOut from a browser wallet, which is how the mainnet
+  deployment was done.
+
+## Run it locally
+
+You need [Node.js 20+](https://nodejs.org), [Foundry](https://getfoundry.sh) and Git.
 
 ```powershell
 git clone --recursive https://github.com/Tolex081/circuitwill.git
@@ -61,7 +142,7 @@ git clone --recursive https://github.com/Tolex081/circuitwill.git
 cd circuitwill
 ```
 
-### 1. Run the tests
+**Tests:**
 
 ```powershell
 cd circuits; npm test; cd ..
@@ -75,10 +156,8 @@ cd contracts; forge test; cd ..
 cd frontend; npm test; cd ..
 ```
 
-### 2. Use the dashboard with test money
-
-This starts a local copy of X Layer, with fake money and the real TapeOut contracts. Use three terminals, each
-started in the `circuitwill` folder.
+**The dashboard with test money**, on a local copy of X Layer with the real TapeOut contracts. Use three terminals,
+each started in the `circuitwill` folder.
 
 Terminal 1, the local chain (leave it running):
 
@@ -98,27 +177,36 @@ Terminal 3, the website (leave it running):
 node frontend/serve.mjs
 ```
 
-Open <http://127.0.0.1:5173/frontend/>, press **Use the test owner account**, then **Create a CircuitWill**. Add
-money, send a payment, try one that breaks a rule, and open **History** to see why it was blocked. **See the circuits
-work** shows every gate of the circuit that decided it.
+Open <http://127.0.0.1:5173/frontend/>, press **Use the test owner account**, then **Create a CircuitWill**.
 
-## What's in the repository
+## Repository map
 
 | Folder | What it is |
 |---|---|
-| [`contracts/`](contracts) | The escrow and the key NFT, in Solidity (Foundry) |
-| [`circuits/`](circuits) | Generators for the rule circuits (NAND netlists) and a simulator to test them |
-| [`frontend/`](frontend) | The dashboard: plain HTML and JavaScript, no build step |
-| [`docs/`](docs) | Technical reference, mainnet runbook, original spec and design notes |
+| [`contracts/`](contracts) | Solidity (Foundry): `CircuitWillEscrow` (payments, rules, decision log), `CircuitWillKey` (the key NFT), input packers, the fail-closed TapeOut adapter, tests |
+| [`circuits/`](circuits) | Generators for the four rule circuits and the custom-rule examples (NAND netlists), the TAP-02 simulator, tests |
+| [`frontend/`](frontend) | The dashboard: plain HTML and JavaScript, no build step. `lib/` holds verification, X-ray, preview and the rule compiler |
+| [`docs/`](docs) | Technical reference, mainnet runbook, TapeOut notes, original spec and design notes |
 
-## Learn more
+## Documentation
 
-- [`docs/TECHNICAL.md`](docs/TECHNICAL.md): every function, circuit pinout, event, test record and known limitation
-- [`docs/MAINNET_RUNBOOK.md`](docs/MAINNET_RUNBOOK.md): how to deploy to X Layer mainnet, with a cost estimate
-- [`docs/SPEC.md`](docs/SPEC.md): the original product spec
+- [`docs/TECHNICAL.md`](docs/TECHNICAL.md): every function, circuit pinout, event, deployment record and known limitation
 - [`docs/TAPEOUT_INTERFACE.md`](docs/TAPEOUT_INTERFACE.md): what is verified about TapeOut and what is not
-- [`docs/RULE_BUILDER_RESEARCH.md`](docs/RULE_BUILDER_RESEARCH.md): how custom rules are designed
+- [`docs/MAINNET_RUNBOOK.md`](docs/MAINNET_RUNBOOK.md): deploying your own set from the command line, with costs
+- [`docs/RULE_BUILDER_RESEARCH.md`](docs/RULE_BUILDER_RESEARCH.md): how custom rules are designed and kept safe
+- [`docs/RULE_SUGGESTIONS.md`](docs/RULE_SUGGESTIONS.md): the 24-hour delay on loosening rules
+- [`docs/SPEC.md`](docs/SPEC.md): the original product spec
 
-**Main limitations:** each amount or limit is at most about 4,294 USDT0 (32-bit circuits); TapeOut
-itself is unaudited and upgradeable by its owner; the optional Walrus Memory hints use a local stand-in in the
-browser. The full list is in [Known limitations](docs/TECHNICAL.md#known-limitations).
+## Limitations
+
+- Each amount or limit is at most about 4,294 USDT0, because the circuits use 32-bit numbers.
+- TapeOut itself is unaudited and upgradeable by its owner. The escrow records each circuit's netlist hash and every
+  input and output, but can't prevent an upgrade.
+- Custom rules have been published only on a local copy of X Layer so far, not on mainnet.
+- The optional Walrus Memory hints use a local stand-in in the browser.
+
+The full list is in [Known limitations](docs/TECHNICAL.md#known-limitations).
+
+## License
+
+[MIT](LICENSE)

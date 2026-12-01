@@ -12,4 +12,6 @@ node_modules/
 .env
 *.local
 .vercel/
-.impeccable/config.local.json
+# editor and design-tool state
+.claude/
+.impeccable/

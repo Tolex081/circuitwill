@@ -70,9 +70,10 @@ three sources, and each fact is labelled with its source:
 3. **Whether the X Layer TapeOut UI lists new CPUs** was not checked. The BEM mint fee is now measured
    [anvil fork, block 76,403,789, 2026-11-20]: `mint` pulls `protocolFee()` = 0.01 BEM **per call**. Both
    `mint(0, 845)` and `mint(0, 1)` pulled exactly 1,000,000 base units.
-4. **No live (mainnet) tapeout or deployment** has been done. Circuit ids and the processor address for production
-   do not exist yet. All four circuits were taped out only on a local fork. The mainnet steps are in
-   [`MAINNET_RUNBOOK.md`](MAINNET_RUNBOOK.md).
+4. **Mainnet tapeout: done on 2026-11-30.** The four circuits are ids 1 to 4 on processor
+   `0x099004AAf7142FB7AD849C4714Cf943583Bca773`, each checked on chain (pinout, gate count, netlist keccak) when it
+   was taped out, and a live CircuitWill has recorded blocked and allowed payments through them. See
+   [TECHNICAL.md, "Mainnet deployment"](TECHNICAL.md#mainnet-deployment-2026-11-30).
 5. **TapeOut explorer link format** (for the UI's "Link to TapeOut circuit explorer") is still unknown. No official
    page read on 2026-11-20 documents one: tapeout.net is a single-page app, and TapeOut Protocol's TapeKit documents
    only DeWEB site URLs. See the runbook, step 10.
