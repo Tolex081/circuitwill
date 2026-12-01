@@ -7,9 +7,12 @@ trusted recipients, your approval for large payments, an emergency freeze. Every
 NAND-gate circuits taped out on [TapeOut](https://github.com/TapeOutProtocol). If any circuit says no, the money does
 not move, and the page explains why in plain words. No button, server or AI agent can override a circuit.
 
+[**Watch the demo**](https://youtu.be/l7zD13iQEA8) ·
 [**Open the app**](https://circuitwill.vercel.app/) ·
 [**See the live will**](https://circuitwill.vercel.app/frontend/?escrow=0xE53DCc900Cb3b87Ea2052247A5f9d1fFf2aD3968&from=77272011) ·
 [Technical reference](docs/TECHNICAL.md)
+
+[![CircuitWill demo video](https://i.ytimg.com/vi/l7zD13iQEA8/hqdefault.jpg)](https://youtu.be/l7zD13iQEA8)
 
 ## Key facts
 
@@ -18,6 +21,7 @@ not move, and the page explains why in plain words. No button, server or AI agen
 | Hackathon | TapeOut ecosystem hackathon on X Layer |
 | Type | App (website) built on TapeOut circuits, plus the four circuits themselves |
 | Network | X Layer mainnet (chain 196), live since 2026-11-30 |
+| Demo video | <https://youtu.be/l7zD13iQEA8> |
 | App | <https://circuitwill.vercel.app/> (no install, works in any wallet that supports X Layer) |
 | TapeOut processor | [`0x099004AAf7142FB7AD849C4714Cf943583Bca773`](https://www.oklink.com/x-layer/evm/address/0x099004AAf7142FB7AD849C4714Cf943583Bca773) |
 | Circuit IDs | **1** Daily limit (447 NAND) · **2** Trusted recipients (237) · **3** Approval (160) · **4** Freeze (1) |
