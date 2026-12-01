@@ -269,8 +269,9 @@ necessarily show on the OKLink explorer.
 forge verify-contract $Escrow src/CircuitWillEscrow.sol:CircuitWillEscrow --chain 196 --constructor-args $CtorArgs --verifier sourcify --watch
 ```
 
-**Not tested here:** no verification request has been sent by this project yet. OKLink's
-handling of a `via_ir` build is therefore unconfirmed. If it rejects the source, use Sourcify, or OKLink's manual
+**Done for the live deployment (2026-12-01):** the escrow and key contract are verified on Sourcify with an exact
+match, using the Sourcify command above (constructor arguments taken from the deployment transaction). OKLink's
+verification was not tried, so its handling of a `via_ir` build is unconfirmed. If it rejects the source, use OKLink's manual
 verification with the standard JSON input from
 `forge verify-contract … --show-standard-json-input`.
 

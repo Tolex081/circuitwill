@@ -354,6 +354,7 @@ the one-time **Publish the rule circuits** screen, then **Create a CircuitWill**
 | CircuitWill escrow | [`0xE53DCc900Cb3b87Ea2052247A5f9d1fFf2aD3968`](https://www.oklink.com/x-layer/evm/address/0xE53DCc900Cb3b87Ea2052247A5f9d1fFf2aD3968) (created in block 77,272,011) |
 | Key contract (CircuitWillKey) | [`0xc6A10Aaf1504EBeB386EAD24436Cb66c38297EDB`](https://www.oklink.com/x-layer/evm/address/0xc6A10Aaf1504EBeB386EAD24436Cb66c38297EDB), key **#1** |
 | Owner (key holder) | `0x57D1d4DC4e3F05f68ffe78D61193558e0EC71961` |
+| Verified source | Sourcify exact match (creation and runtime bytecode, metadata included) for the [escrow](https://repo.sourcify.dev/196/0xE53DCc900Cb3b87Ea2052247A5f9d1fFf2aD3968) and the [key contract](https://repo.sourcify.dev/196/0xc6A10Aaf1504EBeB386EAD24436Cb66c38297EDB), verified 2026-12-01 from this repository's `contracts/` with `forge verify-contract --verifier sourcify` |
 
 Rules set at creation: daily limit 1 USDT0; trusted recipients `0x2f0A2e33CaE1B92f37d076a6c051C5C790D35AeB` and the
 owner, others get at most 2 USDT0 after 24 hours; approval needed above 0.5 USDT0; freeze available.

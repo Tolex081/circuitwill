@@ -22,6 +22,8 @@ not move, and the page explains why in plain words. No button, server or AI agen
 | TapeOut processor | [`0x099004AAf7142FB7AD849C4714Cf943583Bca773`](https://www.oklink.com/x-layer/evm/address/0x099004AAf7142FB7AD849C4714Cf943583Bca773) |
 | Circuit IDs | **1** Daily limit (447 NAND) · **2** Trusted recipients (237) · **3** Approval (160) · **4** Freeze (1) |
 | Live CircuitWill | [`0xE53DCc900Cb3b87Ea2052247A5f9d1fFf2aD3968`](https://www.oklink.com/x-layer/evm/address/0xE53DCc900Cb3b87Ea2052247A5f9d1fFf2aD3968) |
+| Key NFT contract | [`0xc6A10Aaf1504EBeB386EAD24436Cb66c38297EDB`](https://www.oklink.com/x-layer/evm/address/0xc6A10Aaf1504EBeB386EAD24436Cb66c38297EDB) |
+| Verified source | Both contracts are verified on Sourcify with an exact match: [escrow](https://repo.sourcify.dev/196/0xE53DCc900Cb3b87Ea2052247A5f9d1fFf2aD3968), [key](https://repo.sourcify.dev/196/0xc6A10Aaf1504EBeB386EAD24436Cb66c38297EDB) |
 | A blocked payment | [`0x2f7248a9…`](https://www.oklink.com/x-layer/evm/tx/0x2f7248a97a1f87de63b038bdf7ae3baffdd44ef6df262965afee77957f40fe40): 1.2 USDT0, stopped by the Daily limit and Approval circuits |
 | An allowed payment | [`0x4b6416a7…`](https://www.oklink.com/x-layer/evm/tx/0x4b6416a7200319dfbf40baa3c241799fabdf08d84d05ccda0b356235788f9d2b): 0.4 USDT0, all four circuits said yes |
 | Tests | 128 contract tests, 39 circuit tests, 80+ dashboard tests, all passing |
