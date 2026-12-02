@@ -19,6 +19,7 @@ import { mountRuleBuilder } from './rule-builder.js';
 import { mountSetup } from './setup-circuits.js';
 import { readPublished } from './lib/setup.js';
 import { scanLogs, firstBlockWith } from './lib/logscan.js';
+import { findMyWills, preferredKeyContract } from './lib/discover.js';
 import {
   UINT32_MAX,
   parseUsdt0,
@@ -85,6 +86,7 @@ const state = {
   wizStep: 1,
   pendingAfterConnect: null,
   memory: null, // mounted suggestion panel ({ unmount, refresh, scope }) while memory is on; null otherwise
+  mine: null, // { account, rpc, wills, loading }: CircuitWills the connected wallet controls, found on chain
 };
 
 // ------------------------------------------------------------------ helpers
@@ -493,6 +495,7 @@ function afterConnect() {
     showScreen('start');
   }
   syncMemory();
+  discoverMine();
 }
 
 function disconnect() {
@@ -519,6 +522,7 @@ function renderStart() {
   // Until rule circuits exist on this network, offer the one-time publishing step.
   show('setup-choice', !!state.signer && !circuitSource());
   renderRecent();
+  discoverMine();
 }
 
 function setView(name, { focus = false } = {}) {
@@ -642,16 +646,61 @@ function rememberWill(escrow, from) {
   }
 }
 
+/// Finds the CircuitWills the connected wallet created and still controls, from the chain (lib/discover.js), so they
+/// show on every device. It also remembers the wallet's key contract here, so a new will reuses it instead of
+/// deploying another one. Read-only; a failure just leaves the device list.
+async function discoverMine() {
+  const account = state.account;
+  const rpc = state.rpc;
+  if (!account || !state.read) return;
+  if (state.mine && same(state.mine.account, account) && state.mine.rpc === rpc) return;
+  state.mine = { account, rpc, wills: [], loading: true };
+  renderRecent();
+  let wills = [];
+  try {
+    const read = state.read;
+    const nonce = await read.getTransactionCount(account);
+    const found = await findMyWills({
+      account,
+      nonce,
+      call: (to, data) => read.call({ to, data }),
+      createAddress: (from, n) => ethers.getCreateAddress({ from, nonce: n }),
+    });
+    wills = found.wills;
+    const key = preferredKeyContract(found);
+    if (key && same(state.account, account) && !localStore()?.getItem(keyContractKey())) {
+      try {
+        localStore()?.setItem(keyContractKey(), ethers.getAddress(key));
+      } catch {
+        /* storage blocked: the create wizard then offers to deploy or paste a key contract */
+      }
+    }
+  } catch (e) {
+    activity('Find your CircuitWills').fail(errorText(e));
+  }
+  if (!same(state.account, account) || state.rpc !== rpc) return;
+  state.mine = { account, rpc, wills, loading: false };
+  renderRecent();
+}
+
 function renderRecent() {
-  const list = readRecent().filter((r) => r.net === state.rpc);
-  show('recent', list.length > 0);
-  $('recent-list').innerHTML = list
-    .map(
-      (r) => `<li><button type="button" data-open-recent="${esc(r.escrow)}" data-from="${esc(r.from ?? '')}">
+  const mine = state.mine && same(state.mine.account, state.account) && state.mine.rpc === state.rpc ? state.mine : null;
+  const owned = (mine?.wills ?? []).map((w) => ({ escrow: ethers.getAddress(w.escrow), from: null, owned: true }));
+  const recent = readRecent()
+    .filter((r) => r.net === state.rpc && !owned.some((o) => same(o.escrow, r.escrow)))
+    .map((r) => ({ ...r, owned: false }));
+  const list = [...owned, ...recent];
+  const looking = !!mine?.loading;
+  show('recent', list.length > 0 || looking);
+  $('recent-title').textContent = state.account ? 'Your CircuitWills' : 'Opened on this device';
+  $('recent-list').innerHTML =
+    list
+      .map(
+        (r) => `<li><button type="button" data-open-recent="${esc(r.escrow)}" data-from="${esc(r.from ?? '')}">
         <span><strong>CircuitWill</strong> <span class="mono">${esc(short(r.escrow))}</span></span>
-        <span class="when">opened ${esc(relTime(r.at))}</span></button></li>`,
-    )
-    .join('');
+        <span class="when">${r.owned ? 'you own this one' : `opened on this device ${esc(relTime(r.at))}`}</span></button></li>`,
+      )
+      .join('') + (looking ? '<li class="muted recent-looking">Looking for your CircuitWills on X Layer…</li>' : '');
 }
 
 // ------------------------------------------------------------------ transactions (gas from eth_estimateGas)
