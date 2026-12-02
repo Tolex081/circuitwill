@@ -28,6 +28,18 @@ test('offline drafter: labelled sentences give exactly the intended rule', () =>
   }
 });
 
+test('offline drafter: a decimal point is part of the amount, not the end of a sentence', () => {
+  const d = draftLocally('Each payment can be at most 0.30. Only to trusted people.');
+  assert.equal(d.status, 'ok');
+  assert.deepEqual(d.unsupported, []);
+  assert.deepEqual(d.rule.anyOf[0].allOf, [{ fact: 'amount', max: '0.30' }, { fact: 'payee_trusted', is: true }]);
+  const helper = draftLocally('My AI helper can send at most 0.30 per payment');
+  assert.equal(helper.status, 'ok');
+  assert.deepEqual(helper.rule.appliesTo, ['agent']);
+  assert.deepEqual(helper.rule.anyOf[0].allOf, [{ fact: 'amount', max: '0.30' }]);
+  assert.equal(draftLocally('Up to 1.5 a day').rule.anyOf[0].allOf[0].max, '1.50');
+});
+
 test('offline drafter: what it cannot enforce is listed, never dropped silently', () => {
   const d = draftLocally('Keep at least 100 in the wallet. Only buy groceries.');
   assert.equal(d.status, 'ok');

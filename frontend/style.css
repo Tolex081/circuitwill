@@ -819,7 +819,10 @@ details.more[open] > summary { color: var(--ink); margin-bottom: 8px; }
 .pending-list li.empty { color: var(--muted); }
 .pending-list .acts { display: flex; gap: 4px; }
 .cr-suggest { display: grid; gap: 6px; margin: 4px 0 12px; }
-.cr-builder { margin-top: 14px; padding-top: 6px; border-top: 1px dashed var(--rule); display: grid; gap: 10px; }
+.cr-builder { margin-top: 14px; padding-top: 6px; border-top: 1px dashed var(--rule); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+/* Grid items default to min-width: auto, so a wide child (the X-ray drawing, the examples table) would stretch the
+   whole builder past the card's edge. Let every section shrink to the card; the wide parts scroll inside it. */
+.cr-builder > * { min-width: 0; }
 .cr-builder textarea, .cr-builder input:not([type=checkbox]), .cr-builder select { width: 100%; }
 .cr-builder textarea { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); resize: vertical; }
 .cr-builder textarea.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82rem; }

@@ -142,7 +142,7 @@ const FILLER = /^(?:and|but|also|so|then|please|ok|okay|i want|i'd like|let|allo
 export function draftLocally(sentence, { tz = 0 } = {}) {
   const ctx = { who: new Set(), tz, family: false, tzHere: false };
   const clauses = String(sentence ?? '')
-    .split(/[.;\n]|,(?!\d)| but | and (?=(?:only|never|not|no|keep|up|at|max|each|every|between|from|on|before|after)\b)/i)
+    .split(/\.(?!\d)|[;\n]|,(?!\d)| but| and (?=(?:only|never|not|no|keep|up|at|max|each|every|between|from|on|before|after)\b)/i)
     .map((s) => s.trim())
     .filter(Boolean);
   const conditions = [];
