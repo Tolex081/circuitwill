@@ -161,6 +161,10 @@ function errorText(e) {
   if (revert?.name) return FRIENDLY_REVERT[revert.name] ?? `The contract refused this (${revert.name}).`;
   if (e?.code === 'ACTION_REJECTED') return 'You cancelled the request in your wallet.';
   if (e?.code === 'INSUFFICIENT_FUNDS') return "Your wallet doesn't have enough OKB to pay the network fee.";
+  // X Layer's public RPC answers -32016 'over rate limit' when the page reads a lot at once (ethers wraps it as 'could not coalesce error').
+  if (/rate limit|-32016|too many requests/i.test(JSON.stringify(e?.error ?? '') + (e?.message ?? ''))) {
+    return 'X Layer is busy and asked us to slow down. Wait a few seconds, then press Refresh.';
+  }
   return e?.shortMessage || e?.reason || e?.message || String(e);
 }
 
@@ -488,6 +492,8 @@ function afterConnect() {
   state.pendingAfterConnect = null;
   if (state.escrowAddr) {
     showScreen('dashboard');
+    // Your role is worked out when the page draws, so draw now: the refresh below can fail (for example on a busy RPC).
+    if (state.info) renderAll();
     refresh();
   } else if (next === 'create') {
     openCreate();

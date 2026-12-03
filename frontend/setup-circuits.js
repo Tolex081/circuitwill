@@ -1,6 +1,6 @@
 // One-time "Publish the rule circuits" screen. On a network where no official CircuitWill circuits exist yet, the
 // owner creates a TapeOut CPU (BEM fee), mints the 845 NAND gates (BEM fee) and tapes out the four rule circuits
-// (OKB fee each), all from the browser wallet, in the same order as docs/MAINNET_RUNBOOK.md steps 1-3. Each finished
+// (OKB fee each), all from the browser wallet, in the same order as script/TapeOutCircuit.s.sol and Deploy.s.sol. Each finished
 // step is saved, so an interrupted setup resumes where it stopped. The result (processor + four circuit ids) is
 // remembered for this network and used by the Create wizard. DOM code; the arithmetic is in lib/setup.js.
 

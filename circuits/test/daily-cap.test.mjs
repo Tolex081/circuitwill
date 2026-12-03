@@ -104,7 +104,7 @@ test('packing rejects out-of-range values instead of truncating', () => {
 
 test('LSB-first semantics match the live TapeOut XOR circuit #1 (CPU 0) vectors', () => {
   // netlist(1) read from 0x839bdD6fa7A66416A609A735e11DE5411B98574e on X Layer mainnet; eval
-  // returned 0x00, 0x01, 0x01, 0x00 for inputs 0x00..0x03 (see docs/TAPEOUT_INTERFACE.md).
+  // returned 0x00, 0x01, 0x01, 0x00 for inputs 0x00..0x03 (see docs/TECHNICAL.md, "TapeOut: what is verified").
   const xor = decodeNandNetlist(fromHex('0x00000002000003000000020000040000000300000400000005000006'));
   const outs = [0, 1, 2, 3].map((i) => evalPacked(xor, 2, 1, Uint8Array.of(i))[0]);
   assert.deepEqual(outs, [0, 1, 1, 0]);

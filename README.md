@@ -30,7 +30,7 @@ not move, and the page explains why in plain words. No button, server or AI agen
 | Verified source | Both contracts are verified on Sourcify with an exact match: [escrow](https://repo.sourcify.dev/196/0xE53DCc900Cb3b87Ea2052247A5f9d1fFf2aD3968), [key](https://repo.sourcify.dev/196/0xc6A10Aaf1504EBeB386EAD24436Cb66c38297EDB) |
 | A blocked payment | [`0x2f7248a9…`](https://www.oklink.com/x-layer/evm/tx/0x2f7248a97a1f87de63b038bdf7ae3baffdd44ef6df262965afee77957f40fe40): 1.2 USDT0, stopped by the Daily limit and Approval circuits |
 | An allowed payment | [`0x4b6416a7…`](https://www.oklink.com/x-layer/evm/tx/0x4b6416a7200319dfbf40baa3c241799fabdf08d84d05ccda0b356235788f9d2b): 0.4 USDT0, all four circuits said yes |
-| Tests | 128 contract tests, 39 circuit tests, 80+ dashboard tests, all passing |
+| Tests | 128 contract tests, 39 circuit tests, 92 dashboard tests, all passing |
 
 Every deployment transaction and fee is listed in [Mainnet deployment](docs/TECHNICAL.md#mainnet-deployment-2026-11-30).
 
@@ -210,16 +210,12 @@ Open <http://127.0.0.1:5173/frontend/>, press **Use the test owner account**, th
 | [`contracts/`](contracts) | Solidity (Foundry): `CircuitWillEscrow` (payments, rules, decision log), `CircuitWillKey` (the key NFT), input packers, the fail-closed TapeOut adapter, tests |
 | [`circuits/`](circuits) | Generators for the four rule circuits and the custom-rule examples (NAND netlists), the TAP-02 simulator, tests |
 | [`frontend/`](frontend) | The dashboard: plain HTML and JavaScript, no build step. `lib/` holds verification, X-ray, preview and the rule compiler |
-| [`docs/`](docs) | Technical reference, mainnet runbook, TapeOut notes, original spec and design notes |
+| [`docs/`](docs) | [`TECHNICAL.md`](docs/TECHNICAL.md): the full technical reference |
 
 ## Documentation
 
-- [`docs/TECHNICAL.md`](docs/TECHNICAL.md): every function, circuit pinout, event, deployment record and known limitation
-- [`docs/TAPEOUT_INTERFACE.md`](docs/TAPEOUT_INTERFACE.md): what is verified about TapeOut and what is not
-- [`docs/MAINNET_RUNBOOK.md`](docs/MAINNET_RUNBOOK.md): deploying your own set from the command line, with costs
-- [`docs/RULE_BUILDER_RESEARCH.md`](docs/RULE_BUILDER_RESEARCH.md): how custom rules are designed and kept safe
-- [`docs/RULE_SUGGESTIONS.md`](docs/RULE_SUGGESTIONS.md): the 24-hour delay on loosening rules
-- [`docs/SPEC.md`](docs/SPEC.md): the original product spec
+[`docs/TECHNICAL.md`](docs/TECHNICAL.md) has the full detail: every function, circuit pinout, event, deployment
+record, what is verified about TapeOut, the command-line deploy route and every known limitation.
 
 ## Limitations
 

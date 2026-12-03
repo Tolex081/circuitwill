@@ -15,8 +15,10 @@ against a fork of X Layer mainnet) and the static dashboard (`frontend/`, see [F
 optional [Walrus Memory](#walrus-memory-optional-off-by-default) suggestions are off by default, outside the payment
 path, and in the browser run on a clearly labelled local stub: **nothing is connected to Walrus.**
 
-Original specification (PRD, circuit pinouts, risk matrix, wireframes, implementation brief): [`SPEC.md`](SPEC.md).
-TapeOut interface evidence and gaps: [`docs/TAPEOUT_INTERFACE.md`](TAPEOUT_INTERFACE.md).
+What is verified about TapeOut itself, and what is not: [TapeOut: what is verified](#tapeout-what-is-verified-and-what-is-not).
+Comments in `contracts/src` that cite older design notes (`SPEC.md`, `TAPEOUT_INTERFACE.md`, `RULE_BUILDER_RESEARCH.md`)
+refer to documents since merged into this file; those source files are left unchanged so they still match the
+Sourcify-verified bytecode.
 
 ## Layout
 
@@ -39,25 +41,26 @@ contracts/                        Foundry
   test/                           unit, per-circuit and multi-circuit tests; mocks (NAND-interpreting TapeOut double,
                                   hostile processors)
   test/fork/TapeOutFork.t.sol     optional: real TapeOut + real USDT0 on a local X Layer fork
-  script/                         TapeOutCircuit.s.sol, TapeOutDailyCap.s.sol, Deploy.s.sol (not run on a live network),
-                                  rehearse-anvil.ps1 (local anvil rehearsal of both),
-                                  dryrun-anvil.ps1 (the mainnet runbook replayed on a local fork of the latest block)
+  script/                         TapeOutCircuit.s.sol, Deploy.s.sol (command-line route, rehearsed on local forks only),
+                                  rehearse-anvil.ps1 (local anvil rehearsal of both)
 frontend/                         static dashboard, no build step (see "Frontend dashboard")
   index.html, app.js, style.css   the page: welcome, create wizard, overview, send, rules, history, advanced
+  app.js, rule-builder.js         page logic; the custom rule builder
+  setup-circuits.js               one-time "Publish the rule circuits" screen (how the mainnet set was made)
   lib/reeval.js                   read-only re-evaluation of a decision (shared by the page and the CLI)
   lib/units.js, lib/meta.js       USDT0 parsing with uint32/uint16 limits, input decoding, enum labels
   lib/xray.js                     Circuit X-ray: runs a netlist in the browser and draws every NAND gate
   lib/preview.js                  payment preview: escrow input packing and time rules, simulation, wording
-  lib/memory-pref.js              Walrus Memory on/off flag per wallet (localStorage, default off)
-  lib/memory.js                   optional advisory memory hints: stub + SDK adapters, panel (loaded only when on)
+  lib/rule-*.js                   custom rules: templates (ready-made cards), drafting, compiler, English read-back,
+                                  suggestions from history
+  lib/discover.js, lib/logscan.js finding your wills on any device; reading history within the public RPC's limits
+  lib/changes.js, lib/setup.js    waiting (loosening) changes; publishing the circuits
+  lib/memory*.js                  optional Walrus Memory hints (off by default)
   artifacts.js                    ABI + bytecode of CircuitWillEscrow / CircuitWillKey, generated from contracts/out
-  vendor/ethers-6.13.4.min.js     ethers v6 (MIT), vendored so the page has no CDN dependency
+  vendor/                         ethers 6.13.4, motion and the fonts, vendored so the page has no CDN dependency
   serve.mjs                       local static server (127.0.0.1:5173)
   scripts/                        setup-anvil.ps1, build-artifacts.mjs, reevaluate.mjs (CLI), memory-suggest.mjs (agent side)
-  test/units.test.mjs             parsing, limits, input decoding, reason priority
-  test/memory.test.mjs            memory off by default, adapters, checks that memory cannot reach a contract call
-docs/TAPEOUT_INTERFACE.md         what is verified about TapeOut/X Layer and what is not
-docs/MAINNET_RUNBOOK.md           X Layer mainnet deployment: commands, cost estimate, dry run, verification, DeWEB
+  test/                           node:test unit tests for the lib/ modules
 ```
 
 ## Setup
@@ -246,8 +249,7 @@ nIn = 1, nOut = 1, 1 NAND: `allow = NAND(freeze_flag, freeze_flag)`. Input is on
 
 ### Custom rules and the loosening delay
 
-A custom rule is a NAND circuit the owner builds from a sentence, on top of the four official rules. Design and
-reasoning: [`docs/RULE_BUILDER_RESEARCH.md`](RULE_BUILDER_RESEARCH.md).
+A custom rule is a NAND circuit the owner builds from a sentence, on top of the four official rules.
 
 - **Pinout ("facts v1", `CustomFactsPacking.sol`).** nIn 256, nOut 1. Money in cents, LSB first: `amount_c` (0-31),
   spent today / last 7 days / this month **after** this payment (32-127), balance after (128-159), payments today
@@ -381,24 +383,20 @@ now re-read from the page's RPC), and X Layer's public RPC refuses `eth_getLogs`
 over 10 calls (history is read with `lib/logscan.js`, which skips block ranges where the escrow's counters and the
 key holder's nonce did not change).
 
-## Deployment configuration (scripts)
+## Scripted deployment (rehearsed locally only)
 
-**To deploy, follow [`docs/MAINNET_RUNBOOK.md`](MAINNET_RUNBOOK.md).** It gives the exact PowerShell
-commands with a Foundry keystore (`--account`), says where `--broadcast` and `--verify` go, and estimates the cost
-from live fee reads: ≈ 0.0055 OKB (of which 0.0052 OKB is the four tapeout fees), 0.11 BEM, and 60 USDT0 for the
-demo, none of which is a fee. It also records the dry run of 2026-11-20 on a fork of block 76,403,789, which passed
-with no TapeOut drift, and what is known about DeWEB hosting. The table below summarizes the configuration.
-
-The live deployment above used the dashboard. The scripted route below was rehearsed on a fork only. You need:
+The live set above was published from the dashboard. The Foundry scripts do the same from the command line; they
+were rehearsed only on local anvil forks of X Layer (all 25 checks passed on 2026-11-20), never broadcast to X Layer.
+Cost of a full set, from live fee reads: about 0.0055 OKB (0.0052 of it the four tapeout fees) and 0.11 BEM, plus gas.
 
 | Item | Value / how to get it |
 |---|---|
 | Network | X Layer mainnet, chain 196, RPC `https://rpc.xlayer.tech` |
 | Token | USDT0 `0x779Ded0c9e1022225f8E0630b35a9b54bE713736` (6 decimals) |
 | TapeOut factory | `0x1f09DAeFA827f02CBb40967cc91b259763760761` (for the `isCPU` check; `0x0` disables it) |
-| TapeOut CPU (processor) | **Missing.** A circuits contract to tape out on. Your own CPU costs 0.1 BEM `deployFee` (observed); all four circuits need 845 NAND transistors (447 + 237 + 160 + 1) of that CPU |
-| Circuit ids | **Missing.** One per circuit from `script/TapeOutCircuit.s.sol` (`CIRCUIT=daily-cap`, `payee-whitelist`, `confirmation`, `freeze`); each tapeout costs 0.0013 OKB `TAPEOUT_FEE` (observed on a fork) |
-| Controller NFT | **Decided: `CircuitWillKey`** (non-burnable, non-upgradeable). `Deploy.s.sol` deploys one, or reuses `CIRCUITWILL_KEY`, and mints a fresh id per escrow. TapeOut circuit NFTs are not used as controllers: a circuit can be shared by many escrows, and its contract is owner-upgradeable |
+| TapeOut CPU (processor) | Reuse `0x099004AAf7142FB7AD849C4714Cf943583Bca773` (ids 1 to 4), or create your own: 0.1 BEM `deployFee`, then 845 NAND (447 + 237 + 160 + 1) |
+| Circuit ids | One per circuit from `script/TapeOutCircuit.s.sol` (`CIRCUIT=daily-cap`, `payee-whitelist`, `confirmation`, `freeze`); each tapeout costs 0.0013 OKB `TAPEOUT_FEE` |
+| Controller NFT | `CircuitWillKey` (non-burnable, non-upgradeable). `Deploy.s.sol` deploys one, or reuses `CIRCUITWILL_KEY`, and mints a fresh id per escrow. TapeOut circuit NFTs are not used as controllers: a circuit can be shared by many escrows, and its contract is owner-upgradeable |
 | Daily cap | `DAILY_CAP`, base units, ≤ 4294967295 (for example `50000000` = 50 USDT0) |
 | Whitelist | `WHITELIST_CIRCUIT_ID`, `TRIAL_LIMIT` (base units), `COOLING_OFF_HOURS`, `SAVED_PAYEES` (comma-separated). Save the controller's own wallet too, or withdrawals to it are treated as a new payee |
 | Confirmation | `CONFIRMATION_CIRCUIT_ID`, `CONFIRMATION_THRESHOLD` (base units) |
@@ -414,58 +412,77 @@ cd contracts; $env:TAPEOUT_CIRCUITS = "<circuits address>"; $env:CIRCUIT = "paye
 cd contracts; $env:TAPEOUT_CIRCUITS = "<circuits address>"; $env:DAILY_CAP_CIRCUIT_ID = "<id>"; $env:DAILY_CAP = "50000000"; $env:WHITELIST_CIRCUIT_ID = "<id>"; $env:TRIAL_LIMIT = "5000000"; $env:COOLING_OFF_HOURS = "24"; $env:SAVED_PAYEES = "<addr1>,<addr2>"; $env:CONFIRMATION_CIRCUIT_ID = "<id>"; $env:CONFIRMATION_THRESHOLD = "20000000"; $env:FREEZE_CIRCUIT_ID = "<id>"; forge script script/Deploy.s.sol --rpc-url xlayer --account <keystore>
 ```
 
-Both commands only simulate. Add `--broadcast` (and `--verify` with explorer settings) only when you intend to spend
-real funds. `Deploy.s.sol` sets each circuit's parameters before attaching it.
+Both commands only simulate. Add `--broadcast` only when you intend to spend real funds. `Deploy.s.sol` sets each
+circuit's parameters before attaching it.
 
-**Rehearsal on a local anvil fork.** `script/rehearse-anvil.ps1` runs the real scripts against a local anvil node:
-it creates a CPU, mints NAND, runs `TapeOutCircuit.s.sol` for all four circuits, runs `Deploy.s.sol`, checks the
-configuration, then makes an allowed payment, a blocked unconfirmed payment, a confirmed payment and a frozen
-withdrawal with real USDT0 logic. It refuses any RPC other than `127.0.0.1`/`localhost`, impersonates accounts (no
-keys), and writes to `broadcast-rehearsal/`, `cache-rehearsal/` and `out-rehearsal/` so nothing looks like a real
-chain-196 deployment record.
+**Local rehearsal.** `script/rehearse-anvil.ps1` creates a CPU, mints NAND, runs `TapeOutCircuit.s.sol` for all four
+circuits and `Deploy.s.sol`, then makes an allowed payment, a blocked unconfirmed payment, a confirmed payment and a
+frozen withdrawal with real USDT0 logic. It refuses any RPC other than `127.0.0.1`/`localhost`, impersonates
+accounts (no keys), and writes to `*-rehearsal/` folders so nothing looks like a real deployment record.
 
 ```powershell
-anvil --fork-url https://rpc.xlayer.tech --fork-block-number 76350000 --retries 20 --fork-retry-backoff 1500 --compute-units-per-second 50
+anvil --fork-url https://rpc.xlayer.tech --retries 20 --fork-retry-backoff 1500 --compute-units-per-second 50
 ```
 
 ```powershell
 cd contracts; powershell -ExecutionPolicy Bypass -File script/rehearse-anvil.ps1
 ```
 
-Status (2026-11-20, rerun after the gas-budget change): the full rehearsal passed on anvil forked at block
-76,350,000, with every escrow call sent at the gas limit `cast` estimated (no explicit limit). Estimates were 2.44M to
-2.46M for the four `proposePayment` / `withdraw` calls, each using 2.23M to 2.32M. All 25 checks passed:
-CPU and 845 NAND, four tapeouts, `Deploy.s.sol` with all four circuits and their parameters, an allowed 10 USDT0
-payment, a blocked unconfirmed 30, a confirmed 30 (confirmation consumed), a frozen withdrawal, and four recorded
-decisions. Anvil fetches fork state lazily from the public RPC; earlier attempts failed on connection resets and DNS
-errors, so expect retries on a flaky connection. The script retries read-only calls, and retries a transaction only
-when the sender's nonce did not move and anvil's pool is empty.
-
-**Gas** (fork measurements, real TapeOut, fork at block 76,350,000): eval ≈ 1.07M (Daily Cap), 0.59M (Whitelist),
-0.41M (Confirmation), 0.03M (Freeze), including call overhead. With all four attached, an allowed `proposePayment`
-that consumes a confirmation used ≈ 2.32M gas and a blocked `withdraw` ≈ 2.23M. Fund the escrow with a plain USDT0
-`transfer` to its address.
+**Gas** (real TapeOut on a fork): eval ≈ 1.07M (Daily Cap), 0.59M (Whitelist), 0.41M (Confirmation), 0.03M
+(Freeze), including call overhead. With all four attached, an allowed `proposePayment` that consumes a confirmation
+used ≈ 2.32M gas and a blocked `withdraw` ≈ 2.23M. Fund the escrow with a plain USDT0 `transfer` to its address.
 
 **Gas estimation works.** Wallets, agents and `cast send` can rely on `eth_estimateGas` for `proposePayment` and
 `withdraw`. A limit too low for any circuit reverts with `InsufficientGas` instead of being recorded as a blocked
 decision, so the estimate is the lowest limit at which every circuit is evaluated in full: ≈ 2.43M for a 10 USDT0
-payment with all four circuits on the fork (`test_fork_estimatedGasIsEnoughWithFourCircuits`; just below it the call
-reverts with `InsufficientGas`). Before this change the escrow recorded a starved eval as a blocked decision: an
-estimated 2.31M limit on the anvil rehearsal blocked a payment (Confirmation and Freeze REVERTED) that 4M gas allowed.
+payment with all four circuits on the fork (`test_fork_estimatedGasIsEnoughWithFourCircuits`).
+
+## TapeOut: what is verified and what is not
+
+TapeOut has no official ABI or specification that this project could find. Each fact below is labelled: **[live]**
+read-only calls to X Layer mainnet (2026-11-19 and 2026-11-20) or the mainnet deployment of 2026-11-30; **[fork]**
+`contracts/test/fork/TapeOutFork.t.sol` and the anvil rehearsals on local forks of X Layer.
+
+| Interface CircuitWill depends on | Evidence |
+|---|---|
+| `eval(uint256 id, bytes inputs) view returns (bytes)` | [live] selector `0x934d06ea`; called by the live escrow for every decision |
+| Bit packing: bit *i* = `(byte[i>>3] >> (i&7)) & 1` | [live] TapeOut's own XOR circuit returned `0x00,0x01,0x01,0x00` for `0x00..0x03` |
+| Netlist NAND element `0x00 a:u24 b:u24`; signals 0 = const0, 1 = const1, 2..1+nIn = inputs; outputs = the last nOut signals | [live] decoding TapeOut's own netlist; [fork] and [live] our four circuits taped out and evaluate as the reference simulator says |
+| `circuitInfo(id)` returns `(nIn, nOut, nState, gateCount)` | [live] `(96,1,0,447)`, `(97,1,0,237)`, `(65,1,0,160)`, `(1,1,0,1)` for ids 1 to 4 |
+| `netlist(id)` returns exactly the submitted bytes | [live] the setup screen checked the keccak of all four |
+| Input counts that are not a multiple of 8 (97, 65, 1) are accepted and evaluated LSB-first | [fork] and [live]. Non-zero padding bits were not tested (the escrow always sends zeros) |
+| Tapeout burns one NAND (ERC-1155 id 0) per element; `tapeout` needs `msg.value == TAPEOUT_FEE()` = 0.0013 OKB | [live] 845 minted, 845 burned for the four circuits |
+| `createCPU` pulls `deployFee()` = 0.1 BEM; `mint` pulls `protocolFee()` = 0.01 BEM per call (not per NAND) | [live] and [fork]. Community docs describe an OKB fee instead; the chain wins |
+| Factory `isCPU(address)` | [live] the escrow's attach check passed |
+| A starved eval behind the beacon proxy reverts with the 1/64 it kept back (EIP-150) | [fork] `TapeOutEval` treats a failure after 15/16 of the limit as out of gas |
+
+**Not verified.** TapeOut is unaudited and its contracts are upgradeable by their owner (`isSealed() == false`), so
+`eval`, fees and NFT behaviour can change; the escrow records the netlist hash at attach time and every input and
+output in events, but cannot prevent an upgrade. `step` (sequential circuits) is not used. A TapeOut circuit explorer
+link format and DeWEB publishing on X Layer are undocumented, so the dashboard links to OKLink and is hosted on Vercel.
+On a fork, anvil's default dev accounts carry EIP-7702 code on X Layer and cannot receive ERC-1155 mints: use fresh
+addresses.
+
+**How the escrow isolates this.** All TapeOut assumptions live in `contracts/src/interfaces/ITapeOut.sol` (`eval`,
+`circuitInfo`, `netlist`, `isCPU`) and `contracts/src/libraries/TapeOutEval.sol`, the only code that calls `eval`. It
+uses a raw `staticcall` with a gas limit, copies at most 96 bytes of return data and requires exactly
+`abi.encode(bytes)` with a 1-byte output. Anything else (revert, out of gas, no code, wrong length, garbage) becomes
+a `REVERTED` or `MALFORMED_OUTPUT` status, recorded as a blocked decision. If TapeOut changes its ABI, only these
+two files change.
 
 ## Frontend dashboard
 
 `frontend/` is a static page with no build step and no runtime dependencies (ethers 6.13.4 is vendored). It is hosted
 on Vercel at <https://circuitwill.vercel.app/> (`vercel.json` redirects `/` to `/frontend/`; `.vercelignore` publishes
-only `frontend/` and `circuits/lib/`, without `local-config.json`, `serve.mjs`, `scripts/` or `test/`). It has only
-been exercised against a local anvil fork.
+only `frontend/` and `circuits/lib/`, without `local-config.json`, `serve.mjs`, `scripts/` or `test/`). It created and runs the live
+mainnet will.
 
 The page is built for first-time users: plain language first, contract details on request.
 
 | Screen / tab | What it does |
 |---|---|
 | Welcome | What a CircuitWill is, an example will (labelled "Example"), how it works in three steps, and common questions (who can change rules, the key, the AI helper). **Connect wallet**, or **View a CircuitWill** without a wallet (`?escrow=<address>&from=<block>` also opens any will read-only). The network is chosen automatically and shown in the top bar; the network choice and developer mode sit under **Network settings** in the footer |
-| Start | **Create a CircuitWill**, open one by address, or reopen one this browser opened before (kept in `localStorage`, a convenience only) |
+| Start | **Create a CircuitWill**, open one by address, or reopen one of **Your CircuitWills**: found from the chain on any device (`lib/discover.js` reads the wills and key contracts at the wallet's own deploy addresses), cached per wallet, plus the ones this browser opened before |
 | Create (3 steps) | 1. Rules as sentences with switches ("Up to [50] USDT0 can leave per day"). 2. Optional AI helper (agent). 3. Review, the number of wallet approvals, and a live checklist while it runs. It deploys `CircuitWillKey` (or reuses one), mints the key NFT to your wallet, deploys `CircuitWillEscrow`, sets each circuit's parameters, then attaches it (same order as `Deploy.s.sol`), then sets the agent. Processor and circuit ids come from the official set (`OFFICIAL` in `app.js`, the mainnet set published on 2026-11-30) or `local-config.json`; otherwise they are entered under **Advanced: token and circuits** |
 | Header | Will address, your role (**Owner**, **AI helper** or **View only**) with what that role can do, and a banner with **Unfreeze** while frozen |
 | Overview | Balance and **Add money** (a plain USDT0 `transfer`), spent today against the daily limit with time to reset, the rules in force as sentences, recent payments |
@@ -633,7 +650,7 @@ before any transaction.
 
 ## Walrus Memory (optional, off by default)
 
-An optional side feature from handoff section 4 and PRD section 7: when you turn it on, the dashboard shows
+An optional side feature: when you turn it on, the dashboard shows
 **non-binding hints** next to the propose-payment form, such as how often a payee was allowed or blocked before, the
 typical allowed amount, and your own notes about the payee. Circuits still make every decision. Memory never
 supplies a circuit input, an escrow argument or any other value that reaches a contract, and it never fills in or
@@ -729,7 +746,7 @@ Decisions #1 and #2 match the Phase 3 record (same circuits, outcomes, balances 
   will on X Layer mainnet (see [Mainnet deployment](#mainnet-deployment-2026-11-30)); DeWEB hosting is not done (see below).
 - **One ERC-20 per escrow.** Native OKB is not supported.
 - **TapeOut trust.** TapeOut is unaudited and owner-upgradeable. An upgrade could change `eval`. The escrow records
-  the netlist hash and every input/output, but cannot prevent this. See `docs/TAPEOUT_INTERFACE.md`.
+  the netlist hash and every input/output, but cannot prevent this. See [TapeOut: what is verified](#tapeout-what-is-verified-and-what-is-not).
 - **Fail closed can lock funds.** If the processor stops working, every transfer is blocked, withdrawals included,
   until the controller attaches a working circuit. With Daily Cap, at most `dailyCap` (≤ 4,294.967295 USDT0) can
   leave per UTC day.
@@ -770,12 +787,10 @@ Decisions #1 and #2 match the Phase 3 record (same circuits, outcomes, balances 
 - **Time.** The UTC day, payee age and confirmation expiry come from `block.timestamp` (the sequencer's clock).
 - **Not recorded.** Requests that revert before a decision exists: unauthorized caller, zero amount, zero
   recipient, oversized memo.
-- **Scripts only rehearsed locally.** The live deployment was made from the dashboard. `TapeOutCircuit.s.sol` and `Deploy.s.sol` ran successfully against a local
-  anvil fork (full rehearsal passed, and the mainnet dry run on the latest block on 2026-11-20), never against
-  X Layer itself; see "Rehearsal on a local anvil fork" and [`docs/MAINNET_RUNBOOK.md`](MAINNET_RUNBOOK.md).
-- **DeWEB hosting unconfirmed.** TapeOut's DeWEB (SiteRegistry) contracts exist on X Layer, but its spec covers BSC
-  only, there is no publishing CLI, and the X Layer site URL form is undocumented. The TapeOut circuit explorer link
-  format is also undocumented. See the runbook, step 10.
+- **Scripts only rehearsed locally.** The live deployment was made from the dashboard. `TapeOutCircuit.s.sol` and
+  `Deploy.s.sol` ran only against local anvil forks; see [Scripted deployment](#scripted-deployment-rehearsed-locally-only).
+- **No DeWEB hosting.** TapeOut's DeWEB contracts exist on X Layer, but publishing there is undocumented, so the
+  dashboard is on Vercel.
 - **Lint.** `forge build` prints lint notes (reentrancy-events and reentrancy-no-eth, which `nonReentrant`
   covers; calls-loop for the single `controller()` lookup of the confirmation circuit; uninitialized-local for
   variables assigned in assembly; byte-extraction and `uint64(block.timestamp)` casts; block-timestamp). They were

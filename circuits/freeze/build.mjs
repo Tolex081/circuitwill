@@ -1,4 +1,4 @@
-// Freeze / Breaker circuit (docs/SPEC.md, circuit pinouts section 4).
+// Freeze / Breaker circuit (pinout: docs/TECHNICAL.md, "How it works").
 //
 // Pinout (nIn = 1, nOut = 1):
 //   input  0  freeze_flag  (1 = frozen)

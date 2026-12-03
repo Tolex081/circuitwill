@@ -1,4 +1,4 @@
-// Rule suggestions from this CircuitWill's own payment history (step E of docs/RULE_BUILDER_RESEARCH.md).
+// Rule suggestions from this CircuitWill's own payment history.
 //
 // Pure (no DOM, no ethers, no network; tested by test/rule-suggest.test.mjs). Design choices against poisoning:
 //   - opt-in: nothing runs until the owner presses the button, and everything is computed on the device;

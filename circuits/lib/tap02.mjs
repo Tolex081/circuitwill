@@ -1,7 +1,7 @@
 // TAP-02 netlist encoding and a reference simulator (NAND-only, combinational).
 //
 // Wire format and evaluation semantics, as checked against TapeOut on X Layer mainnet
-// (see docs/TAPEOUT_INTERFACE.md for the evidence and what is NOT verified):
+// (see docs/TECHNICAL.md, "TapeOut: what is verified", for the evidence and what is NOT verified):
 //   NAND element  = 0x00 a:u24 b:u24   (big-endian signal indices)
 //   signals       = 0: const0, 1: const1, 2..1+nIn: inputs, then one signal per NAND, in order
 //   outputs       = the last nOut element signals

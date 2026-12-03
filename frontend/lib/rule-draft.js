@@ -2,7 +2,7 @@
 //   - draftLocally(): fixed patterns, runs offline, no AI;
 //   - draftWithClaude(): the owner's own Anthropic API key, called from the browser (the key is kept in memory only).
 //
-// Safety design (docs/RULE_BUILDER_RESEARCH.md, conditions 1 and 6):
+// Safety design:
 //   - the drafter's only input is the owner's sentence plus the static fact menu below. It never sees wallet history,
 //     token names, memos, payee labels or any other text someone else could write, and it has no tools;
 //   - its only output is a rule-form draft, which validateRule() checks and the deterministic compiler turns into a

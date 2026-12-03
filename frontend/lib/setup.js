@@ -12,7 +12,7 @@ export const SETUP_CIRCUITS = [
 ].map((c) => ({ ...c, netlist: OFFICIAL_NETLISTS[c.key], gates: gateCount(OFFICIAL_NETLISTS[c.key]) }));
 
 /// What createCPU is called with: name, symbol, description, NAND supply cap, NAND mint price. The cap is fixed for
-/// the CPU's life and counts every NAND ever minted (docs/MAINNET_RUNBOOK.md, step 1); price 0 means anyone may mint.
+/// the CPU's life and counts every NAND ever minted; price 0 means anyone may mint.
 export const CPU_ARGS = ['CircuitWill', 'CWILL', 'CircuitWill rule circuits', 1000000n, 0n];
 
 /// TAP-02 netlists are 7 bytes per gate.

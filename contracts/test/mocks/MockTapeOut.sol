@@ -2,7 +2,7 @@
 pragma solidity 0.8.28;
 
 /// @notice TEST DOUBLE of a TapeOut circuits contract. It interprets NAND-only netlists using the
-///         semantics observed on X Layer mainnet (docs/TAPEOUT_INTERFACE.md):
+///         semantics observed on X Layer mainnet (docs/TECHNICAL.md, "TapeOut: what is verified"):
 ///           - NAND element: 0x00 a:u24 b:u24; signals 0 = const0, 1 = const1, 2..1+nIn = inputs
 ///           - outputs are the last nOut signals; inputs/outputs bit-packed LSB-first; missing input bytes = 0
 ///         It is NOT the TapeOut implementation: no fees, no transistor burns, no LATCH/REF support.

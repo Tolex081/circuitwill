@@ -95,7 +95,7 @@ contract TapeOutForkTest is Test {
         // Observed 2026-11-19: the factory was upgraded (impl 0x336e9f0f...). createCPU is now non-payable and
         // pulls deployFee() (1e7 = 0.1 BEM, 8 decimals) via BEM transferFrom. New CPUs get a transistor
         // implementation (0x44Ebf334...) whose mint is also non-payable, so fees are approved in BEM here.
-        // Fee details beyond "it succeeds on a fork" are NOT verified; see docs/TAPEOUT_INTERFACE.md.
+        // Fee details beyond "it succeeds on a fork" are NOT verified; see docs/TECHNICAL.md, "TapeOut: what is verified".
         deal(BEM, designer, 1_000_000e8);
         vm.startPrank(designer);
         IERC20(BEM).approve(FACTORY, type(uint256).max);

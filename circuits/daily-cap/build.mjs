@@ -1,4 +1,4 @@
-// Daily Cap circuit (docs/SPEC.md, circuit pinouts section 1).
+// Daily Cap circuit (pinout: docs/TECHNICAL.md, "How it works").
 //
 // Pinout (nIn = 96, nOut = 1), bit-packed LSB-first:
 //   inputs  0..31  amount       (uint32, token base units)
@@ -15,7 +15,7 @@
 //   2. LSB->MSB comparator chain  ge = (cap >= S)     -> 32 * 5
 //   3. allow = ge AND NOT carry32                      -> 3
 // The pinout document targets < 150 gates; that is not achievable for a 32-bit add-and-compare
-// built from 2-input NANDs (the adder alone needs ~280). See docs/TAPEOUT_INTERFACE.md.
+// built from 2-input NANDs (the adder alone needs ~280). See docs/TECHNICAL.md, "TapeOut: what is verified".
 
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';

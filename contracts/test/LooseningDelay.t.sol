@@ -8,7 +8,7 @@ import {Base} from "./Base.t.sol";
 import {CircuitWillEscrow} from "../src/CircuitWillEscrow.sol";
 import {ITapeOutFactory} from "../src/interfaces/ITapeOut.sol";
 
-/// @notice "Tightening is instant, loosening waits" (docs/RULE_SUGGESTIONS.md section 7, with detach by uid).
+/// @notice "Tightening is instant, loosening waits" (docs/TECHNICAL.md, "Custom rules and the loosening delay"; detach by uid).
 ///         Base setUp: Daily Cap attached (cap 50 USDT0), agent set.
 contract LooseningDelayTest is Base {
     uint256 internal constant DELAY = 24 hours;
