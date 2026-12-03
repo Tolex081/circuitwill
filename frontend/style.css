@@ -338,6 +338,7 @@ details.more[open] > summary { color: var(--ink); margin-bottom: 8px; }
 .recent-list button:hover { border-color: var(--accent); }
 .recent-list .when { color: var(--muted); font-size: 0.86rem; }
 .recent-list .recent-looking { padding: 10px 4px; font-size: 0.9rem; }
+.recent h2 .recent-wallet { margin-left: 6px; font-weight: 400; font-size: 0.86rem; }
 
 /* Create wizard */
 #create .page-title { margin: 4px 0 20px; }

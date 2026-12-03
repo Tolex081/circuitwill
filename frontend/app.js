@@ -654,9 +654,18 @@ async function discoverMine() {
   const rpc = state.rpc;
   if (!account || !state.read) return;
   if (state.mine && same(state.mine.account, account) && state.mine.rpc === rpc) return;
-  state.mine = { account, rpc, wills: [], loading: true };
+  // Show what this device found last time at once, then check the chain again.
+  const cacheKey = `circuitwill:mine:v1:${String(rpc).toLowerCase()}:${account.toLowerCase()}`;
+  let cached = [];
+  try {
+    const v = JSON.parse(localStore()?.getItem(cacheKey) ?? '[]');
+    cached = Array.isArray(v) ? v.filter((w) => w && ethers.isAddress(w.escrow)) : [];
+  } catch {
+    cached = [];
+  }
+  state.mine = { account, rpc, wills: cached, loading: true };
   renderRecent();
-  let wills = [];
+  let wills = null;
   try {
     const read = state.read;
     const nonce = await read.getTransactionCount(account);
@@ -665,8 +674,14 @@ async function discoverMine() {
       nonce,
       call: (to, data) => read.call({ to, data }),
       createAddress: (from, n) => ethers.getCreateAddress({ from, nonce: n }),
+      chunk: 60, // six batches of 10 calls in flight: X Layer's public RPC takes batches of up to 10
     });
     wills = found.wills;
+    try {
+      localStore()?.setItem(cacheKey, JSON.stringify(wills.map((w) => ({ escrow: w.escrow }))));
+    } catch {
+      /* storage blocked: the list is found again next time */
+    }
     const key = preferredKeyContract(found);
     if (key && same(state.account, account) && !localStore()?.getItem(keyContractKey())) {
       try {
@@ -679,7 +694,7 @@ async function discoverMine() {
     activity('Find your CircuitWills').fail(errorText(e));
   }
   if (!same(state.account, account) || state.rpc !== rpc) return;
-  state.mine = { account, rpc, wills, loading: false };
+  state.mine = { account, rpc, wills: wills ?? cached, loading: false, failed: wills == null };
   renderRecent();
 }
 
@@ -691,8 +706,10 @@ function renderRecent() {
     .map((r) => ({ ...r, owned: false }));
   const list = [...owned, ...recent];
   const looking = !!mine?.loading;
-  show('recent', list.length > 0 || looking);
-  $('recent-title').textContent = state.account ? 'Your CircuitWills' : 'Opened on this device';
+  show('recent', list.length > 0 || looking || !!mine?.failed);
+  $('recent-title').innerHTML = state.account
+    ? `Your CircuitWills <span class="recent-wallet">wallet <span class="mono">${esc(short(state.account))}</span></span>`
+    : 'Opened on this device';
   $('recent-list').innerHTML =
     list
       .map(
@@ -700,7 +717,12 @@ function renderRecent() {
         <span><strong>CircuitWill</strong> <span class="mono">${esc(short(r.escrow))}</span></span>
         <span class="when">${r.owned ? 'you own this one' : `opened on this device ${esc(relTime(r.at))}`}</span></button></li>`,
       )
-      .join('') + (looking ? '<li class="muted recent-looking">Looking for your CircuitWills on X Layer…</li>' : '');
+      .join('') +
+    (looking
+      ? `<li class="muted recent-looking">${owned.length ? 'Checking X Layer for any others…' : 'Looking for your CircuitWills on X Layer…'}</li>`
+      : mine?.failed
+        ? '<li class="muted recent-looking">Couldn’t reach X Layer to look for your CircuitWills. Reload the page to try again, or paste an address above.</li>'
+        : '');
 }
 
 // ------------------------------------------------------------------ transactions (gas from eth_estimateGas)
