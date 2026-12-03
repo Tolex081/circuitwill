@@ -1,6 +1,11 @@
-// Custom rules on the Rules tab: "Say it -> See it -> Sign it".
+// Custom rules on the Rules tab: "Say it -> See it -> Sign it", in three steps for the owner:
 //
-//   Say it   the owner types a sentence; the offline drafter (or Claude, with the owner's own key) fills the form.
+//   1. Pick   a ready-made rule card (lib/rule-templates.js), or "Something else" to type a sentence.
+//   2. Fill   the card's blanks; each edit rebuilds the rule.
+//   3. Check  the read-back, example payments and circuit, then publish.
+// The full form, the JSON, Claude drafting and the processor sit under "Advanced". The form stays the source of truth.
+//
+//   Say it   a card, or the owner types a sentence; the offline drafter (or Claude, with the owner's own key) fills the form.
 //   See it   the form is the source of truth. The page shows the plain-English read-back generated from it, example
 //            payments right at each limit (answered by the reference interpreter AND the compiled circuit), the gate
 //            count, and an X-ray of the real NAND circuit.
@@ -15,6 +20,7 @@ import { describeRule, shortRuleText, boundaryExamples, MAX_RULE_TEXT_BYTES } fr
 import { draftLocally, draftWithClaude } from './lib/rule-draft.js';
 import { suggestRules } from './lib/rule-suggest.js';
 import { CHANGE } from './lib/meta.js';
+import { TEMPLATES, DAY_PRESETS, templateById, defaultValues, buildFromTemplate, localTz } from './lib/rule-templates.js';
 import { buildXray, mountXray } from './lib/xray.js';
 
 const CIRCUITS_ABI = [
@@ -36,7 +42,7 @@ const TZ_CHOICES = [-600, -480, -420, -360, -300, -240, -180, 0, 60, 120, 180, 2
 /// circuitSource, role, applyOrQueue, errorText, short, utcTime }.
 export function mountRuleBuilder(d) {
   const { $, esc, show } = d;
-  const b = { rule: null, compiled: null, check: null, unsupported: [], question: null, apiKey: '', jsonMode: false, source: null };
+  const b = { rule: null, compiled: null, check: null, unsupported: [], question: null, apiKey: '', jsonMode: false, source: null, template: null, values: {}, mode: null };
 
   // ---------------------------------------------------------------- form <-> rule
 
@@ -115,8 +121,104 @@ export function mountRuleBuilder(d) {
     }
     $('cr-json').value = rule ? JSON.stringify(rule, null, 2) : '';
     $('cr-confirm').checked = false;
+    if (rule) show('cr-check', true);
+    setStep(rule ? 3 : b.template ? 2 : 1);
     renderSeeIt();
   }
+
+  // ---------------------------------------------------------------- 1. Pick a rule card, 2. fill its blanks
+
+  function setStep(n) {
+    for (let i = 1; i <= 3; i++) {
+      const li = $(`cr-step-${i}`);
+      li.classList.toggle('current', i === n);
+      li.classList.toggle('done', i < n);
+    }
+  }
+
+  function renderTemplates() {
+    const cards = TEMPLATES.map(
+      (t) => `<button type="button" class="cr-template" role="listitem" data-template="${esc(t.id)}" aria-pressed="${b.template === t.id}">
+        <span class="cr-t-icon" aria-hidden="true">${t.icon}</span>
+        <span class="cr-t-text"><strong>${esc(t.title)}</strong><span>${esc(t.blurb)}</span><small>Limits ${esc(t.limits)}</small></span></button>`,
+    );
+    cards.push(`<button type="button" class="cr-template" role="listitem" data-template="custom" aria-pressed="${b.mode === 'say'}">
+        <span class="cr-t-icon" aria-hidden="true">✍️</span>
+        <span class="cr-t-text"><strong>Something else</strong><span>Describe it in your own words and we’ll turn it into a rule.</span></span></button>`);
+    $('cr-templates').innerHTML = cards.join('');
+  }
+
+  function blankInput(key, blank, value) {
+    const common = `data-blank="${esc(key)}" aria-label="${esc(blank.label)}"`;
+    if (blank.kind === 'days') {
+      return `<select ${common}>${Object.entries(DAY_PRESETS).map(([k, p]) => `<option value="${k}"${k === value ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select>`;
+    }
+    if (blank.kind === 'time') return `<input type="time" step="900" value="${esc(value)}" ${common} />`;
+    const mode = blank.kind === 'money' ? 'decimal' : 'numeric';
+    return `<input type="text" inputmode="${mode}" size="${Math.max(3, String(value).length + 1)}" value="${esc(value)}" ${common} />`;
+  }
+
+  function renderBlanks(t) {
+    const sentence = t.parts.map((p) => (typeof p === 'string' ? esc(p) : blankInput(p.blank, t.blanks[p.blank], b.values[p.blank]))).join('');
+    const ben = d.state.info?.beneficiary && d.state.info.beneficiary !== d.ethers.ZeroAddress;
+    const note = t.needsBeneficiary && !ben ? '<p class="small-text warn-text">This rule needs a beneficiary. Name one under “Beneficiary” below; until then the rule only has an effect once you do.</p>' : '';
+    const noBlanks = Object.keys(t.blanks).length === 0 ? '<p class="small-text muted">Nothing to fill in for this one.</p>' : '';
+    $('cr-blanks').innerHTML = `<p class="cr-sentence">${sentence}</p>${noBlanks}${note}`;
+  }
+
+  function rebuildFromTemplate() {
+    const t = templateById(b.template);
+    if (!t) return;
+    const res = buildFromTemplate(t, b.values, localTz());
+    $('cr-blank-error').textContent = res.error ? `${res.error}.` : '';
+    if (res.error) {
+      b.rule = null;
+      show('cr-check', false);
+      setStep(2);
+      return;
+    }
+    setRule(res.rule);
+  }
+
+  function pickTemplate(id) {
+    b.unsupported = [];
+    b.question = null;
+    showDraftNote();
+    if (id === 'custom') {
+      b.template = null;
+      b.mode = 'say';
+      renderTemplates();
+      show('cr-say-box', true);
+      show('cr-fill', false);
+      show('cr-check', !!b.rule);
+      setStep(b.rule ? 3 : 1);
+      $('cr-say').focus();
+      return;
+    }
+    const t = templateById(id);
+    if (!t) return;
+    b.template = id;
+    b.mode = 'card';
+    b.values = defaultValues(t);
+    renderTemplates();
+    show('cr-say-box', false);
+    show('cr-fill', true);
+    renderBlanks(t);
+    rebuildFromTemplate();
+    $('cr-fill-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('cr-blanks').querySelector('[data-blank]')?.focus({ preventScroll: true });
+  }
+
+  $('cr-templates').addEventListener('click', (ev) => {
+    const card = ev.target.closest('[data-template]');
+    if (card) pickTemplate(card.dataset.template);
+  });
+  $('cr-blanks').addEventListener('input', (ev) => {
+    const el = ev.target.closest('[data-blank]');
+    if (!el) return;
+    b.values[el.dataset.blank] = el.value;
+    rebuildFromTemplate();
+  });
 
   // ---------------------------------------------------------------- See it
 
@@ -124,7 +226,7 @@ export function mountRuleBuilder(d) {
     const box = $('cr-readback');
     b.compiled = null;
     if (!b.rule) {
-      box.innerHTML = '<p class="muted">Fill in at least one limit above, or describe the rule in your own words, to see what it would do.</p>';
+      box.innerHTML = '<p class="muted">Pick a rule above, or describe one in your own words, to see what it would do.</p>';
       $('cr-examples').innerHTML = '';
       $('cr-size').textContent = '';
       show('cr-xray-btn', false);
@@ -185,7 +287,11 @@ export function mountRuleBuilder(d) {
     b.unsupported = res.unsupported;
     b.question = res.question ?? (res.error ? `The draft could not be used: ${res.error}. Adjust the form below.` : null);
     showDraftNote();
-    if (res.rule) setRule(res.rule);
+    if (res.rule) {
+      setRule(res.rule);
+      // A sentence can say more than a card: show the full form so the owner can see and adjust every part.
+      $('cr-advanced').open = true;
+    }
     $('cr-form-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -197,7 +303,10 @@ export function mountRuleBuilder(d) {
   $('cr-draft-ai').addEventListener('click', (ev) =>
     d.guard(ev.currentTarget, async () => {
       const s = val('cr-say');
-      if (!s) throw new Error('Write the rule in your own words first.');
+      if (!s) {
+        pickTemplate('custom');
+        throw new Error('Write the rule in your own words first, in the box under “Pick a rule”.');
+      }
       b.apiKey = $('cr-key').value.trim() || b.apiKey;
       $('cr-key').value = '';
       takeDraft(await draftWithClaude(s, b.apiKey));
@@ -205,7 +314,15 @@ export function mountRuleBuilder(d) {
   );
   $('cr-form').addEventListener('submit', (ev) => ev.preventDefault());
   $('cr-form').addEventListener('input', () => {
-    if (!b.jsonMode) setRule(formRule(), { fromForm: true });
+    if (b.jsonMode) return;
+    if (b.template) {
+      // Edited by hand: the card's sentence no longer describes the rule, so stop showing it as the source.
+      b.template = null;
+      b.mode = 'form';
+      renderTemplates();
+      show('cr-fill', false);
+    }
+    setRule(formRule(), { fromForm: true });
   });
   $('cr-json-apply').addEventListener('click', () => {
     try {
@@ -311,7 +428,7 @@ export function mountRuleBuilder(d) {
     // 3. Check the published bytes are exactly the circuit shown here, then attach.
     const onChain = await circuits.netlist(id);
     if (ethers.keccak256(onChain) !== hash) throw new Error(`Circuit #${id} is not this rule's circuit (its fingerprint differs).`);
-    await run('Turn on the custom rule', () => d.sendTx('Turn on your custom rule', d.escrowRead(), 'attachCustomRule', [processor, id, hash, specHash, appliesToBits(rule), text]));
+    await run('Turn on the custom rule', () => d.sendTx('Turn on your custom rule', d.escrowRead(), 'attachCustomRule', [processor, id, hash, specHash, appliesToBits(b.compiled.rule), text]));
     d.toast('Your custom rule is on. It applies from the next payment.', { ok: true });
     closeBuilder();
     await d.refresh();
@@ -333,20 +450,34 @@ export function mountRuleBuilder(d) {
     show('cr-open', false);
     b.unsupported = [];
     b.question = null;
+    b.template = null;
+    b.mode = rule ? 'form' : null;
     showDraftNote();
-    if (rule) setRule(rule);
-    else if (!b.rule) {
+    renderTemplates();
+    show('cr-say-box', false);
+    show('cr-fill', false);
+    show('cr-check', false);
+    $('cr-blank-error').textContent = '';
+    if (rule) {
+      setRule(rule);
+      $('cr-advanced').open = true;
+    } else {
       $('cr-who-agent').checked = true;
       setRule(null, { fromForm: true });
     }
     const src = d.circuitSource();
     if (!$('cr-processor').value && src?.processor) $('cr-processor').value = src.processor;
-    $('cr-say').focus();
+    $('cr-templates').querySelector('button')?.focus({ preventScroll: true });
+    $('cr-builder').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function closeBuilder() {
     show('cr-builder', false);
     show('cr-open', d.role() === 'owner');
     $('cr-steps').innerHTML = '';
+    $('cr-advanced').open = false;
+    b.template = null;
+    b.mode = null;
+    b.rule = null;
   }
   $('cr-open').addEventListener('click', () => openBuilder());
   $('cr-cancel').addEventListener('click', closeBuilder);

@@ -841,3 +841,34 @@ details.more[open] > summary { color: var(--ink); margin-bottom: 8px; }
 .cr-readback .readback { font-family: var(--serif); font-size: 1.08rem; line-height: 1.45; margin: 0 0 6px; padding: 12px 14px; border-left: 3px solid var(--k5); background: var(--k5-wash); border-radius: 0 10px 10px 0; }
 .cr-readback .notes { margin: 4px 0 0; padding-left: 18px; font-size: 0.86rem; color: var(--muted); display: grid; gap: 2px; }
 #cr-examples td:last-child { white-space: nowrap; }
+
+/* Custom rule builder: pick a card -> fill its blanks -> check and publish */
+.cr-steps-bar { list-style: none; counter-reset: crstep; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0 6px; padding: 0; font-size: 0.86rem; color: var(--muted); }
+.cr-steps-bar li { counter-increment: crstep; display: inline-flex; align-items: center; gap: 8px; }
+.cr-steps-bar li::before { content: counter(crstep); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--rule-strong); font-size: 0.78rem; font-weight: 600; }
+.cr-steps-bar li.current { color: var(--ink); font-weight: 600; }
+.cr-steps-bar li.current::before { border-color: var(--k5); background: var(--k5-wash); color: var(--ink); }
+.cr-steps-bar li.done::before { content: '✓'; border-color: var(--k5); color: var(--k5); }
+.cr-templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.cr-template { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: start; min-height: 44px; padding: 12px 14px; text-align: left; font: inherit; color: var(--ink); background: var(--well); border: 1px solid var(--rule); border-radius: var(--r-sm); cursor: pointer; transition: border-color 0.15s var(--ease), background 0.15s var(--ease); }
+.cr-template:hover { border-color: var(--k5); }
+.cr-template:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cr-template[aria-pressed="true"] { border-color: var(--k5); background: var(--k5-wash); box-shadow: inset 0 0 0 1px var(--k5); }
+.cr-t-icon { font-size: 1.4rem; line-height: 1.2; }
+.cr-t-text { display: grid; gap: 3px; min-width: 0; }
+.cr-t-text strong { font-weight: 650; }
+.cr-t-text span { font-size: 0.88rem; color: var(--muted); line-height: 1.35; }
+.cr-t-text small { font-size: 0.78rem; color: var(--k5); }
+.cr-say { margin-top: 14px; display: grid; gap: 8px; }
+.cr-sentence { font-family: var(--serif); font-size: 1.12rem; line-height: 2.1; margin: 4px 0; }
+.cr-builder .cr-sentence input, .cr-builder .cr-sentence select { display: inline-block; width: 5.5em; min-width: 0; min-height: 0; margin: 0 2px; padding: 4px 8px; font: 600 1rem var(--sans); color: var(--ink); background: var(--well); border: 1px solid var(--k5); border-radius: 6px; vertical-align: baseline; }
+.cr-builder .cr-sentence select { width: auto; }
+.cr-builder .cr-sentence input[type="time"] { width: 8.8em; }
+#cr-blank-error:empty { display: none; }
+.cr-sentence input:focus-visible, .cr-sentence select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cr-confirm { margin-top: 14px; font-weight: 600; }
+.cr-advanced { margin-top: 22px; }
+@media (max-width: 560px) {
+  .cr-templates { grid-template-columns: minmax(0, 1fr); }
+  .cr-sentence { font-size: 1.04rem; }
+}
